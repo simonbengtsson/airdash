@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -95,8 +94,13 @@ class Analytics {
     var analyticsManager = AnalyticsManager();
     var userProps = await analyticsManager.getUserProperties();
 
+    var userId = currentUserId();
+    if (userId == null) {
+      logger('ANALYTICS: Not signed in, skipped updating profile');
+      return;
+    }
     _manager
-        .updateMixpanelProfile(FirebaseAuth.instance.userId, userProps)
+        .updateMixpanelProfile(userId, userProps)
         .catchError((Object error, StackTrace stack) {
           if (isNetworkError(error)) {
             logger(
@@ -111,12 +115,15 @@ class Analytics {
   }
 }
 
-/// Network failures such as DNS lookups blocked by ad blockers (common for
-/// api.mixpanel.com) or being offline. These are expected and not reported.
-bool isNetworkError(Object error) {
-  return error is http.ClientException ||
-      error is IOException ||
-      error is TimeoutException;
+/// Events can be logged before Firebase auth is initialized or while signed
+/// out (e.g. during setup), where FirebaseAuth throws.
+String? currentUserId() {
+  try {
+    var auth = FirebaseAuth.instance;
+    return auth.isSignedIn ? auth.userId : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 class AnalyticsManager {
@@ -216,7 +223,7 @@ class AnalyticsManager {
       '\$app_version_string': packageInfo.version,
       '\$app_build_number': buildNumber,
       '\$os': Platform.operatingSystem,
-      '\$user_id': FirebaseAuth.instance.userId,
+      '\$user_id': currentUserId(),
       'OS Version': Platform.operatingSystemVersion,
     };
     return userProps;
@@ -236,7 +243,7 @@ class AnalyticsManager {
 
     var body = {
       '\$token': mixPanelToken,
-      '\$distinct_id': FirebaseAuth.instance.userId,
+      '\$distinct_id': userId,
       '\$set': props,
     };
 
@@ -268,7 +275,7 @@ class AnalyticsManager {
     var eventProps = <String, dynamic>{
       'time': DateTime.now().millisecondsSinceEpoch,
       'token': mixPanelToken,
-      'distinct_id': FirebaseAuth.instance.userId,
+      'distinct_id': currentUserId() ?? userProps['\$device_id'],
       ...props,
     };
 
@@ -332,7 +339,16 @@ class AnalyticsManager {
           break;
         }
 
-        var body = jsonDecode(response.body) as Map<String, dynamic>;
+        Map<String, dynamic> body;
+        try {
+          body = jsonDecode(response.body) as Map<String, dynamic>;
+        } on FormatException {
+          // Captive portals and proxies can answer with an HTML page
+          AnalyticsManager.loggedEvents.remove(request['airdash_event_id']);
+          requests.add(request);
+          logger('ANALYTICS: Unexpected Mixpanel response, will retry');
+          break;
+        }
         var error = body['error'];
         if (error is String && error.contains('in the past')) {
           // Can still happen if the device clock is off

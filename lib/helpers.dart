@@ -7,6 +7,8 @@ import 'package:firedart/firedart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:http/http.dart' as http;
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -188,6 +190,14 @@ MaterialColor createMaterialColor(Color color) {
 class SingleCompleter<T> {
   var completer = Completer<T>();
 
+  SingleCompleter() {
+    // Errors are often completed when no one is awaiting the future anymore,
+    // e.g. the connection closes after a transfer already failed. Without a
+    // listener those are reported as uncaught errors. Anyone awaiting the
+    // future still gets the error.
+    completer.future.ignore();
+  }
+
   bool get isCompleted {
     return completer.isCompleted;
   }
@@ -206,6 +216,16 @@ class SingleCompleter<T> {
     if (!completer.isCompleted) {
       completer.complete(result);
     }
+  }
+}
+
+/// Closing can be triggered from several places (connection state callbacks,
+/// cleanup) and throws if the native connection is already gone.
+Future<void> closeConnection(RTCPeerConnection connection) async {
+  try {
+    await connection.close();
+  } catch (error) {
+    logger('PEER: Could not close connection: $error');
   }
 }
 
@@ -245,12 +265,44 @@ class LogError implements Exception {
   }
 }
 
+/// Network failures such as being offline, DNS lookups blocked by ad
+/// blockers or dropped connections. These are expected and the user is shown
+/// a generic message, so they are not reported to Sentry.
+bool isNetworkError(Object? error) {
+  if (error is AppException) return error.isConnectivityError;
+  if (error is GrpcError) {
+    // UNAVAILABLE and DEADLINE_EXCEEDED
+    if (error.code == 14 || error.code == 4) return true;
+    // UNKNOWN when the connection dropped mid request, e.g. on network change
+    return error.code == 2 &&
+        (error.message ?? '').startsWith('HTTP/2 error');
+  }
+  return error is http.ClientException ||
+      error is IOException ||
+      error is TimeoutException;
+}
+
 class AppException implements Exception {
+  /// Failures caused by a bad or lost connection on this or the remote
+  /// device. The user is shown [userError] and they are not reported.
+  static const connectivityErrorTypes = {
+    'googlePingFailed',
+    'deviceFirebasePingTimeout',
+    'senderWebrtcConnectionFailed',
+    'receiverWebrtcConnectionFailed',
+    'nextBatchSendingTimeout',
+    'senderConnectionClosed',
+    'receiverConnectionClosedDuringTransfer',
+    'receiverDataChannelTimeout',
+  };
+
   String type;
   String userError;
   String info = '';
 
   AppException(this.type, this.userError);
+
+  bool get isConnectivityError => connectivityErrorTypes.contains(type);
 
   @override
   String toString() {

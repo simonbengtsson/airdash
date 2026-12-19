@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../model/user.dart';
+import '../helpers.dart';
 import '../reporting/analytics_logger.dart';
 import '../reporting/error_logger.dart';
 import '../reporting/logger.dart';
@@ -100,7 +101,11 @@ class _SetupScreenState extends State<SetupScreen> {
         navigateToHome();
         logger('SETUP: Anonymous user signed in, showing home');
       } catch (error, stack) {
-        ErrorLogger.logStackError('failedAnonSignIn', error, stack);
+        if (isNetworkError(error)) {
+          logger('SETUP: Anonymous sign in failed "$error"');
+        } else {
+          ErrorLogger.logStackError('failedAnonSignIn', error, stack);
+        }
         setState(() {
           showTryAgain = true;
           loadingText = 'Setup failed. Check your internet connection.';

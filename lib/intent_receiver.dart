@@ -43,8 +43,10 @@ class IntentReceiver {
               return;
             }
           }
-          callback(FilePayload(files), null);
         }
+        // Called once after the loop, since calling it per file mutated the
+        // list while setPayload was iterating it
+        if (files.isNotEmpty) callback(FilePayload(files), null);
       }, onError: (Object error, StackTrace stack) {
         callback(null, 'Could not handle the provided file');
         ErrorLogger.logStackError('fileIntentError', error, stack);
@@ -63,7 +65,7 @@ class IntentReceiver {
         if (list.isNotEmpty) {
           var files = list.map((it) => File(it.path)).toList();
           for (var file in files) {
-            if (await file.exists()) {
+            if (!await file.exists()) {
               ErrorLogger.logSimpleError(
                   'intentReceiverFileNotFound', <String, dynamic>{
                 'firstPath': files.first.path,

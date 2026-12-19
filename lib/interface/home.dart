@@ -144,7 +144,11 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     try {
       await start().timeout(const Duration(seconds: 10));
     } catch (error, stack) {
-      ErrorLogger.logStackError('startError', error, stack);
+      if (isNetworkError(error)) {
+        logger('HOME: Could not start "$error"');
+      } else {
+        ErrorLogger.logStackError('startError', error, stack);
+      }
       showSnackBar('Could not connect. Check your internet connection.');
     }
   }
@@ -227,7 +231,11 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       await Analytics.updateProfile(localDevice.id);
       await updateConnectionConfig();
     } catch (error, stack) {
-      ErrorLogger.logStackError('infoUpdateError', error, stack);
+      if (isNetworkError(error)) {
+        logger('HOME: Could not update info "$error"');
+      } else {
+        ErrorLogger.logStackError('infoUpdateError', error, stack);
+      }
     }
     //selectPasteboard();
 
@@ -445,10 +453,11 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         } else {
           showSnackBar(error.userError);
         }
-        ErrorLogger.logStackError(error.type, error, stack);
-      } else if (error is GrpcError && error.code == 14) {
-        showSnackBar("Sending failed. Try again.");
-        ErrorLogger.logStackError('internetSenderError', error, stack);
+        if (!error.isConnectivityError) {
+          ErrorLogger.logStackError(error.type, error, stack);
+        }
+      } else if (isNetworkError(error)) {
+        showSnackBar("Sending failed. Check your internet connection.");
       } else {
         showSnackBar("Sending failed. Try again.");
         ErrorLogger.logStackError('unknownSenderError', error, stack);

@@ -186,7 +186,11 @@ class PairingDialogState extends State<PairingDialog> {
         Navigator.pop(context);
       }
     } catch (error, stack) {
-      ErrorLogger.logStackError('pairingError', error, stack);
+      if (isNetworkError(error)) {
+        logger('PAIRING: Connection issue "$error"');
+      } else {
+        ErrorLogger.logStackError('pairingError', error, stack);
+      }
       if (mounted) {
         setState(() {
           errorMessage = 'Pairing failed. Try again.';

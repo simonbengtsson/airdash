@@ -97,8 +97,9 @@ class Receiver {
         waitForPayload.complete(payload);
       }
     } else {
-      // Start over in case new messages were received during processing
-      processMessage();
+      // Start over in case new messages were received during processing.
+      // Through notifier so errors fail the transfer instead of going uncaught
+      notifier?.call();
     }
     print(
         'RECEIVER: Sent ack for chunk ${message.chunkStart}-${message.chunkStart + message.chunk.length}. Completed: $fileCompleted');
@@ -114,13 +115,15 @@ class Receiver {
           "Could not connect to sending device. Check your internet connection and try again.");
     });
 
-    await peer.connect();
+    // Also bounded by the timeout above since connect() waits for the data
+    // channel to open, which never happens if the peers can't connect
+    await Future.any([peer.connect(), firstMessage]);
 
     peer.connection.onConnectionState = (state) async {
       logger('RECEIVER: onConnectionState ${state.name}');
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
           state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
-        await peer.connection.close();
+        await closeConnection(peer.connection);
       } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
         waitForPayload.completeError(AppException(
             "receiverConnectionClosedDuringTransfer",
@@ -136,7 +139,7 @@ class Receiver {
         ErrorLogger.logStackError(
             'receiverMessageProcessingError', error, stack);
         waitForPayload.completeError('Could not process message');
-        peer.connection.close();
+        closeConnection(peer.connection);
       }
     };
 
@@ -148,15 +151,15 @@ class Receiver {
       } catch (error, stack) {
         ErrorLogger.logStackError('receiverMessageParsingError', error, stack);
         waitForPayload.completeError("Could not parse message");
-        peer.connection.close();
+        closeConnection(peer.connection);
       }
 
       messageCompleter?.complete(true);
       messageCompleter = SingleCompleter();
       await messageCompleter!.future.timeout(const Duration(seconds: 20),
           onTimeout: () {
-        waitForPayload.completeError('Receiver data channel timeout');
-        peer.connection.close();
+        waitForPayload.completeError(dataChannelTimeoutError());
+        closeConnection(peer.connection);
         return true;
       });
     };
@@ -168,20 +171,25 @@ class Receiver {
       } catch (error, stack) {
         ErrorLogger.logStackError('receiverMessageParsingError', error, stack);
         waitForPayload.completeError("Could not parse message");
-        peer.connection.close();
+        closeConnection(peer.connection);
       }
 
       messageCompleter?.complete(true);
       messageCompleter = SingleCompleter();
       await messageCompleter!.future.timeout(const Duration(seconds: 20),
           onTimeout: () {
-        waitForPayload.completeError('Receiver data channel timeout');
-        peer.connection.close();
+        waitForPayload.completeError(dataChannelTimeoutError());
+        closeConnection(peer.connection);
         return true;
       });
     };
 
     await firstMessage;
+  }
+
+  AppException dataChannelTimeoutError() {
+    return AppException('receiverDataChannelTimeout',
+        'Lost connection. Check your internet connection and try again.');
   }
 
   handleDataMessage(List<int> bytes) async {

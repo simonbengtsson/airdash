@@ -210,10 +210,12 @@ class DataSender {
       logger('SENDER: onConnectionState ${state.name}');
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
           state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
-        peer.connection.close();
+        closeConnection(peer.connection);
       }
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
-        senderState.completer.completeError('Connection was closed');
+        senderState.completer.completeError(AppException(
+            'senderConnectionClosed',
+            'Lost connection. Check your internet connection on this and the receiving device.'));
       }
     };
 

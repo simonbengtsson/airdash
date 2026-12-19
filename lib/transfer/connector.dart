@@ -124,7 +124,7 @@ class Connector {
       if (sender != null) {
         connectionTypes = await getConnectionTypes(sender.peer.connection);
         logger('SENDER: Finished with $connectionTypes');
-        await sender.peer.connection.close();
+        await closeConnection(sender.peer.connection);
         await sender.senderState.raFile.close();
       }
       activeTransferId = null;
@@ -164,7 +164,9 @@ class Connector {
     signal = peer.signal;
 
     peer.onSignal = (info) {
-      messageSender.sendMessage(info.type, info.payload);
+      messageSender
+          .sendMessage(info.type, info.payload)
+          .catchError(_onSignalSendError);
     };
     return peer;
   }
@@ -256,8 +258,9 @@ class Connector {
       var messageSender =
           MessageSender(localDevice, remoteId, transferId, signaling);
       peer.onSignal = (info) {
-        messageSender.sendMessage(
-            info.type, info.payload as Map<String, dynamic>);
+        messageSender
+            .sendMessage(info.type, info.payload as Map<String, dynamic>)
+            .catchError(_onSignalSendError);
       };
       receiver = await Receiver.create(peer);
       await peer.signal(SignalingInfo('offer', offer));
@@ -277,7 +280,9 @@ class Connector {
       callback(payload, null, null);
     } catch (error, stack) {
       receiveError = error;
-      if (error is AppException) {
+      if (isNetworkError(error)) {
+        logger('RECEIVER: Connection issue "$error"');
+      } else if (error is AppException) {
         ErrorLogger.logError(LogError(error.type, error, stack));
       } else {
         ErrorLogger.logStackError('unknownReceiverError', error, stack);
@@ -385,13 +390,24 @@ class Connector {
       } else {
         if (activeTransferId == transferId) {
           if (type == 'pingResponse') {
-            onPingResponse!(remoteVersion);
+            onPingResponse?.call(remoteVersion);
           } else if ([
             'senderIceCandidate',
             'receiverIceCandidate',
             'answer',
           ].contains(type)) {
-            signal!(SignalingInfo(type, payload));
+            var signal = this.signal;
+            if (signal == null) {
+              logger('SIGNALING: Peer not ready, ignored $type');
+              return;
+            }
+            // Fails e.g. when an ice candidate arrives before the remote
+            // description is set or after the connection is closed. A failed
+            // connection surfaces as a timeout shown to the user.
+            await Future(() => signal(SignalingInfo(type, payload)))
+                .catchError((Object error) {
+              logger('SIGNALING: Could not handle $type: $error');
+            });
           } else {
             ErrorLogger.logSimpleError(
                 'invalidMessageType', <String, dynamic>{'type': type});
@@ -402,6 +418,12 @@ class Connector {
         }
       }
     });
+  }
+
+  // Sending signaling messages fails when the connection to Firestore drops.
+  // The transfer then fails with a timeout that is shown to the user.
+  void _onSignalSendError(Object error) {
+    logger('SIGNALING: Could not send signaling message: $error');
   }
 
   void startPing() {
