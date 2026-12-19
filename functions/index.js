@@ -1,6 +1,8 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import functions from "firebase-functions";
+import { logger } from "firebase-functions";
+import { onRequest } from "firebase-functions/https";
+import { onSchedule } from "firebase-functions/scheduler";
 
 initializeApp();
 
@@ -13,9 +15,9 @@ class ServerError extends Error {
   }
 }
 
-export const playground = functions.https.onRequest(async (req, res) => {
+export const playground = onRequest(async (req, res) => {
   const servers = await getFreshCloudflareIceServers();
-  functions.logger.log("Playground started", servers);
+  logger.log("Playground started", servers);
 
   const connectionConfig = {
     date: new Date().toISOString(),
@@ -23,7 +25,7 @@ export const playground = functions.https.onRequest(async (req, res) => {
     provider: `cloudflare`,
   };
   await getFirestore().doc("appInfo/appInfo").update({ connectionConfig });
-  functions.logger.log("Updated connection config", { connectionConfig });
+  logger.log("Updated connection config", { connectionConfig });
 
   res.send("Hello CF!");
 });
@@ -52,58 +54,32 @@ async function getFreshCloudflareIceServers() {
     throw new Error("Cloudflare request failed");
   }
   const data = await response.json();
-  functions.logger.log("Cloudflare response", data);
+  logger.log("Cloudflare response", data);
 
   // Cloudflare only returns one server
   const iceServer = data.iceServers;
   return [iceServer];
 }
 
-// async function getFreshTwilioIceServers() {
-//   const accountSid = process.env.TWILIO_ACCOUNT_SID;
-//   const apiKeySid = process.env.TWILIO_API_KEY_SID;
-//   const apiKeySecret = process.env.TWILIO_API_KEY_SECRET;
+export const updateIceServers = onSchedule("every 6 hours", async () => {
+  const iceServers = await getFreshCloudflareIceServers();
+  const connectionConfig = {
+    date: new Date().toISOString(),
+    iceServers: JSON.stringify(iceServers),
+    provider: `cloudflare`,
+  };
+  await getFirestore().doc("appInfo/appInfo").update({ connectionConfig });
+  logger.log("Updated connection config", { connectionConfig });
+});
 
-//   if (!accountSid || !apiKeySecret || !apiKeySid) {
-//     functions.logger.log("Environment", {
-//       apiKeySid,
-//       accountSid,
-//       secret: apiKeySecret?.substring(0, 5),
-//     });
-//     throw new ServerError("invalidEnvironment", 500);
-//   }
-
-//   const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Tokens.json`;
-//   const authString = Buffer.from(`${apiKeySid}:${apiKeySecret}`).toString(
-//     "base64"
-//   );
-//   const headers = { Authorization: `Basic ${authString}` };
-//   const response = await fetch(url, { method: "POST", headers });
-//   const data = await response.json();
-
-//   return data.ice_servers;
-// }
-
-export const updateIceServers = functions
-  .runWith({})
-  .pubsub.schedule("every 6 hours")
-  .onRun(async () => {
-    const iceServers = await getFreshCloudflareIceServers();
-    const connectionConfig = {
-      date: new Date().toISOString(),
-      iceServers: JSON.stringify(iceServers),
-      provider: `cloudflare`,
-    };
-    await getFirestore().doc("appInfo/appInfo").update({ connectionConfig });
-    functions.logger.log("Updated connection config", { connectionConfig });
-  });
-
-export const pairing = functions.https.onRequest(async (req, res) => {
+// Requests are held open while waiting for the other device (see
+// pairingFunction), so the function timeout must stay above that wait.
+export const pairing = onRequest({ timeoutSeconds: 60 }, async (req, res) => {
   try {
     let result = await pairingFunction(req.body);
     res.send(result);
   } catch (error) {
-    functions.logger.error(error);
+    logger.error(error);
     res.status(error?.statusCode || 500).send({
       error: error?.type || error?.message || "unknown",
     });
@@ -117,7 +93,7 @@ async function pairingFunction(body) {
   if (meta?.deviceName) deviceName = meta.deviceName;
   if (meta?.devicePlatform) devicePlatform = meta.devicePlatform;
 
-  functions.logger.log("Pairing started", { body });
+  logger.log("Pairing started", { body });
 
   if (!localCode || !remoteCode || !deviceKey) {
     throw new ServerError("invalidParams", 400);
@@ -135,18 +111,18 @@ async function pairingFunction(body) {
   const localConnectionRef = await getFirestore()
     .collection("connections")
     .add(localConnection);
-  functions.logger.log("Added local connection", localConnection);
+  logger.log("Added local connection", localConnection);
 
   const remoteConnection = await new Promise((resolve, reject) => {
     let unsubscribe;
-    // Must stay below the function timeout (60s by default), otherwise the
+    // Must stay below the function timeout (60s), otherwise the
     // client gets a 408 "upstream request timeout" instead of this error.
     const timerId = setTimeout(() => {
       unsubscribe();
       // Remove our candidate so a later attempt with the same codes does not
       // match this stale one.
       localConnectionRef.delete().catch((error) => {
-        functions.logger.error("Could not delete timed out connection", error);
+        logger.error("Could not delete timed out connection", error);
       });
       reject(
         new ServerError(
@@ -161,14 +137,14 @@ async function pairingFunction(body) {
       for (const change of snapshot.docChanges()) {
         if (change.type === "added") {
           const data = change.doc.data();
-          functions.logger.log("New pair candidate", data);
+          logger.log("New pair candidate", data);
           await change.doc.ref.delete();
           if (data.localCode === remoteCode) {
             clearTimeout(timerId);
             unsubscribe();
             resolve(data);
           } else {
-            functions.logger.error("Invalid pairing code found");
+            logger.error("Invalid pairing code found");
           }
         }
       }
@@ -182,12 +158,12 @@ async function pairingFunction(body) {
           try {
             await handleConnectionSnapshot(snapshot);
           } catch (error) {
-            functions.logger.log("Could not handle pairing connections", error);
+            logger.log("Could not handle pairing connections", error);
             reject(error);
           }
         },
         (error) => {
-          functions.logger.log(
+          logger.log(
             "Could not listen for pairing connections",
             error
           );
@@ -203,7 +179,7 @@ async function pairingFunction(body) {
     meta: remoteConnection.meta || {},
   };
 
-  functions.logger.log("Pairing succeeded", response);
+  logger.log("Pairing succeeded", response);
 
   return response;
 }
