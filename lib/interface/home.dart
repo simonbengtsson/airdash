@@ -14,9 +14,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tray_manager/tray_manager.dart';
+import 'package:tray_manager/legacy.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../file_manager.dart';
 import '../helpers.dart';
@@ -565,23 +565,16 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     if (type == FileType.media) {
       // Only use file_picker on mobile iOS to picker media.
       // file_picker was not working without hacks on linux
-      var result = await FilePicker.platform.pickFiles(
+      var result = await FilePicker.pickFiles(
         dialogTitle: 'Image or Video',
         type: FileType.media,
-        lockParentWindow: true,
-        withData: false,
-        allowCompression: false,
-        withReadStream: true,
-        allowMultiple: true,
       );
-      if (result != null) {
-        for (var file in result.files) {
-          String? filePath = file.path;
-          if (filePath == null) {
-            continue;
-          }
-          files.add(File(filePath));
+      for (var file in result) {
+        String? filePath = file.path;
+        if (filePath == null) {
+          continue;
         }
+        files.add(File(filePath));
       }
     } else {
       var xfiles = await openFiles();
@@ -906,10 +899,10 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> openShareSheet(List<File> files, BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
     if (box != null) {
-      await Share.shareXFiles(
-        files.map((it) => XFile(it.path)).toList(),
+      await SharePlus.instance.share(ShareParams(
+        files: files.map((it) => XFile(it.path)).toList(),
         sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-      );
+      ));
     }
     var props = await fileProperties(files);
     AnalyticsEvent.fileActionTaken.log(<String, dynamic>{

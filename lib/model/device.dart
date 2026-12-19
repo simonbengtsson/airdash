@@ -50,8 +50,9 @@ class Device {
   }
 }
 
-class SelectedDeviceNotifier extends StateNotifier<Device?> {
-  SelectedDeviceNotifier() : super(null);
+class SelectedDeviceNotifier extends Notifier<Device?> {
+  @override
+  Device? build() => null;
 
   Device? getDevice() {
     return state;
@@ -63,6 +64,5 @@ class SelectedDeviceNotifier extends StateNotifier<Device?> {
 }
 
 final selectedDeviceProvider =
-    StateNotifierProvider<SelectedDeviceNotifier, Device?>((ref) {
-  return SelectedDeviceNotifier();
-});
+    NotifierProvider<SelectedDeviceNotifier, Device?>(
+        SelectedDeviceNotifier.new);

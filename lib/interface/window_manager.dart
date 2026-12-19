@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:tray_manager/legacy.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../helpers.dart';
 import '../model/value_store.dart';

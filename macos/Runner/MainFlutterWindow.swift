@@ -1,7 +1,6 @@
 import Cocoa
 import ServiceManagement
 import FlutterMacOS
-import window_manager
 
 class MainFlutterWindow: NSWindow {
     override func awakeFromNib() {
@@ -110,10 +109,5 @@ class MainFlutterWindow: NSWindow {
     
     func createSimpleFlutterError(_ message: String) -> FlutterError {
         return FlutterError(code: "CALL_ERROR", message: message, details: nil)
-    }
-
-    override public func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
-        super.order(place, relativeTo: otherWin)
-        hiddenWindowAtLaunch()
     }
 }
