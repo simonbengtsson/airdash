@@ -132,13 +132,22 @@ async function pairingFunction(body) {
     devicePlatform: devicePlatform || null,
     meta: meta || {},
   };
-  await getFirestore().collection("connections").add(localConnection);
+  const localConnectionRef = await getFirestore()
+    .collection("connections")
+    .add(localConnection);
   functions.logger.log("Added local connection", localConnection);
 
   const remoteConnection = await new Promise((resolve, reject) => {
     let unsubscribe;
+    // Must stay below the function timeout (60s by default), otherwise the
+    // client gets a 408 "upstream request timeout" instead of this error.
     const timerId = setTimeout(() => {
       unsubscribe();
+      // Remove our candidate so a later attempt with the same codes does not
+      // match this stale one.
+      localConnectionRef.delete().catch((error) => {
+        functions.logger.error("Could not delete timed out connection", error);
+      });
       reject(
         new ServerError(
           "timeout",
@@ -146,7 +155,7 @@ async function pairingFunction(body) {
           "Pairing timed out. Verify you entered the correct pairing codes on both devices."
         )
       );
-    }, 60 * 1000);
+    }, 50 * 1000);
 
     async function handleConnectionSnapshot(snapshot) {
       for (const change of snapshot.docChanges()) {
@@ -155,7 +164,7 @@ async function pairingFunction(body) {
           functions.logger.log("New pair candidate", data);
           await change.doc.ref.delete();
           if (data.localCode === remoteCode) {
-            clearInterval(timerId);
+            clearTimeout(timerId);
             unsubscribe();
             resolve(data);
           } else {

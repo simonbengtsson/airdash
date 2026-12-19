@@ -26,6 +26,8 @@ class DataSender {
 
   int maximumMessageSize = 16000;
 
+  static const maximumAllowedMessageSize = 64 * 1024;
+
   // Binary message did not work on windows pre flutter-webrtc 0.8.9
   var useBinaryMessage = true;
 
@@ -49,7 +51,10 @@ class DataSender {
 
     int localMaximumSize = parseMaximumSize(local);
     int remoteMaximumSize = parseMaximumSize(remote);
-    int messageSize = min(localMaximumSize, remoteMaximumSize);
+    // Messages larger than 64 KB are allowed by the SDP on some platforms
+    // but are unreliable in practice (seen on Windows: no chunk ever arrives).
+    int messageSize = min(min(localMaximumSize, remoteMaximumSize),
+        maximumAllowedMessageSize);
 
     logger(
         'SENDER: Updated max message size: $messageSize Local: $localMaximumSize Remote: $remoteMaximumSize ');
@@ -176,6 +181,7 @@ class DataSender {
     if (senderState.acknowledgedChunk == null) {
       var exception = AppException('firstDataMessageTimeout',
           'Connection was successful, but data transfer failed. This could be an issue with the app.');
+      exception.info = "Message size $maximumMessageSize";
       senderState.completer.completeError(exception);
     } else {
       var exception = AppException('nextBatchSendingTimeout',

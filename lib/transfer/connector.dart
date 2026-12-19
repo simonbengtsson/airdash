@@ -54,7 +54,8 @@ class Connector {
 
   Future<void> sendPayload(Device receiver, Payload payload,
       Function(int, int, int, int) statusCallback) async {
-    logger('SENDER: Start sending to receiver "${receiver.id}"');
+    logger('SENDER: Start sending to receiver "${receiver.id}" '
+        '(${receiver.platform ?? 'unknown platform'})');
     var startTime = DateTime.now();
 
     if (Platform.isIOS) {

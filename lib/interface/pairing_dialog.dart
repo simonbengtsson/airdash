@@ -186,14 +186,17 @@ class PairingDialogState extends State<PairingDialog> {
         Navigator.pop(context);
       }
     } catch (error, stack) {
-      if (isNetworkError(error)) {
-        logger('PAIRING: Connection issue "$error"');
+      var isTimeout = error is AppException && error.type == 'pairingTimeout';
+      if (isTimeout || isNetworkError(error)) {
+        logger('PAIRING: Pairing failed "$error"');
       } else {
         ErrorLogger.logStackError('pairingError', error, stack);
       }
       if (mounted) {
         setState(() {
-          errorMessage = 'Pairing failed. Try again.';
+          errorMessage = isTimeout
+              ? (error as AppException).userError
+              : 'Pairing failed. Try again.';
           statusMessage = null;
         });
         addReceiverIdController.text = '';
@@ -224,12 +227,18 @@ class PairingDialogState extends State<PairingDialog> {
         'Content-Type': 'application/json; charset=UTF-8',
       },
       body: reqBody,
-    );
+    ).timeout(const Duration(seconds: 70));
 
     Map<String, dynamic>? body;
     try {
       body = jsonDecode(result.body) as Map<String, dynamic>;
     } catch (_) {}
+    // 408 is the Cloud Functions proxy timing out the request, which only
+    // happens when the other device never matched our codes.
+    if (body?['error'] == 'timeout' || result.statusCode == 408) {
+      throw AppException('pairingTimeout',
+          'Pairing timed out. Check that you started pairing on both devices and that the codes match.');
+    }
     if (body == null || result.statusCode != 200) {
       throw LogError('pairingHttpError', null, null, <String, dynamic>{
         'statusCode': result.statusCode,
