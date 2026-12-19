@@ -39,6 +39,7 @@ dependencies:
   in_app_review: ^2.0.9
   file_picker: ^13.6.3
   wakelock_plus: ^1.2.10
+  material_ui: ^1.14.0
 
 dev_dependencies:
   integration_test:

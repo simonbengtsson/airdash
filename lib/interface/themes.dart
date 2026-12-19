@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _primaryColor = Color.fromRGBO(150, 150, 250, 1);
 
