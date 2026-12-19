@@ -15,21 +15,6 @@ class ServerError extends Error {
   }
 }
 
-export const playground = onRequest(async (req, res) => {
-  const servers = await getFreshCloudflareIceServers();
-  logger.log("Playground started", servers);
-
-  const connectionConfig = {
-    date: new Date().toISOString(),
-    iceServers: JSON.stringify(servers),
-    provider: `cloudflare`,
-  };
-  await getFirestore().doc("appInfo/appInfo").update({ connectionConfig });
-  logger.log("Updated connection config", { connectionConfig });
-
-  res.send("Hello CF!");
-});
-
 async function getFreshCloudflareIceServers() {
   const cloudflareId = process.env.CLOUDFLARE_TURN_KEY_ID;
   const cloudflareToken = process.env.CLOUDFLARE_TURN_KEY_API_TOKEN;

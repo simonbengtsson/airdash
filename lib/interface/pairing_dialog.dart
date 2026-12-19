@@ -208,7 +208,7 @@ class PairingDialogState extends State<PairingDialog> {
       if (mounted) {
         setState(() {
           errorMessage = isTimeout
-              ? (error as AppException).userError
+              ? error.userError
               : 'Pairing failed. Try again.';
           statusMessage = null;
         });

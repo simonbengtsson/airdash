@@ -1026,7 +1026,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       barrierDismissible: false,
       barrierLabel: 'Dialog',
       transitionDuration: const Duration(milliseconds: 0),
-      pageBuilder: (_, __, ___) {
+      pageBuilder: (_, _, _) {
         return const Scaffold(
           backgroundColor: Colors.transparent,
           body: Center(
