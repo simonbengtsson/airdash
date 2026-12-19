@@ -14,9 +14,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tray_manager/legacy.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:window_manager/legacy.dart';
 
 import '../file_manager.dart';
 import '../helpers.dart';
@@ -31,7 +29,6 @@ import '../reporting/error_logger.dart';
 import '../reporting/logger.dart';
 import '../transfer/connector.dart';
 import '../transfer/signaling.dart';
-import './window_manager.dart';
 import 'file_location_dialog.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -41,8 +38,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   HomeScreenState createState() => HomeScreenState();
 }
 
-class HomeScreenState extends ConsumerState<HomeScreen>
-    with TrayListener, WindowListener {
+class HomeScreenState extends ConsumerState<HomeScreen> {
   Connector? connector;
   final IntentReceiver intentReceiver = IntentReceiver();
   final signaling = Signaling();
@@ -59,7 +55,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   String? sendingStatus;
   String? receivingStatus;
 
-  var isPickingFile = false;
   // True while file_picker copies the picked files into the app cache, which
   // can take a while for large videos
   var isPreparingFile = false;
@@ -70,8 +65,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   void initState() {
-    windowManager.addListener(this);
-    trayManager.addListener(this);
     super.initState();
 
     init();
@@ -79,8 +72,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
-    trayManager.removeListener(this);
     intentReceiver.intentDataStreamSubscription?.cancel();
     intentReceiver.intentDataStreamSubscription = null;
     intentReceiver.intentTextStreamSubscription?.cancel();
@@ -302,56 +293,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     var prefs = await SharedPreferences.getInstance();
     prefs.setString('appInfo', json);
     logger('Updated cached appInfo');
-  }
-
-  @override
-  void onWindowFocus() {
-    //selectPasteboard();
-  }
-
-  @override
-  void onWindowEvent(String eventName) {}
-
-  @override
-  void onWindowBlur() {
-    if (!isPickingFile && valueStore.isTrayModeEnabled()) {
-      //windowManager.close();
-    }
-  }
-
-  @override
-  void onWindowClose() {
-    if (!valueStore.isTrayModeEnabled()) {
-      exit(0);
-    }
-  }
-
-  @override
-  void onTrayIconMouseDown() async {
-    if (await windowManager.isVisible()) {
-      await windowManager.close();
-    } else {
-      await windowManager.show();
-    }
-  }
-
-  @override
-  void onTrayIconRightMouseDown() async {
-    await trayManager.popUpContextMenu();
-  }
-
-  @override
-  void onTrayIconRightMouseUp() {}
-
-  @override
-  void onTrayMenuItemClick(MenuItem menuItem) async {
-    logger('TRAY: Menu item clicked ${menuItem.key}');
-    if (menuItem.key == 'show_window') {
-      logger('TRAY: Should focus/open window');
-      await windowManager.show();
-    } else if (menuItem.key == 'exit_app') {
-      exit(0);
-    }
   }
 
   Future<void> observeIntentFile() async {
@@ -595,7 +536,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Future<void> openFilePicker(FileType type) async {
-    isPickingFile = true;
     List<File> files = [];
     // file_picker is used for media (file_picker was not working without
     // hacks on linux) and for all files on Android, since file_selector reads
@@ -640,10 +580,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       var param = type == FileType.media ? 'media' : 'fileManager';
       await setPayload(FilePayload(files), param);
       logger('HOME: File selected ${files.length}');
-    }
-    isPickingFile = false;
-    if (isDesktop()) {
-      await windowManager.show();
     }
   }
 
@@ -1222,9 +1158,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                     }
                   } else if (item == 'changeFileLocation') {
                     openFileLocationDialog(context, valueStore);
-                  } else if (item == 'toggleTrayMode') {
-                    await valueStore.toggleTrayModeEnabled();
-                    await AppWindowManager().setupWindow();
                   } else if (item == 'toggleAutoStart') {
                     try {
                       await communicatorChannel.invokeMethod<bool>(
@@ -1260,11 +1193,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                     value: 'changeDeviceName',
                     child: Text('Change Device Name'),
                   ),
-                  if (Platform.isMacOS)
-                    const PopupMenuItem<String>(
-                      value: 'toggleTrayMode',
-                      child: Text('Toggle Tray Mode'),
-                    ),
                   if (Platform.isMacOS)
                     PopupMenuItem<String>(
                       value: 'toggleAutoStart',

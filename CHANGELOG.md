@@ -9,6 +9,7 @@
 - [fix] Picking large files on Android no longer crashes the app
 - [fix] Selected or received files could be deleted while still in use
 - [fix] More reliable transfers to and from Windows by capping the message size
+- [removed] Experimental menu bar (tray) mode on macOS
 - [improvement] Clearer error messages when the connection is lost or there is no internet connection
 - [improvement] Clear message when pairing times out
 - [internal] Upgrade Flutter and libraries, and move to the material_ui package

@@ -47,7 +47,11 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "airdash");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_default_size(window, 500, 700);
+  GdkGeometry geometry = {};
+  geometry.min_width = 420;
+  geometry.min_height = 420;
+  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
   gtk_widget_show(GTK_WIDGET(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();

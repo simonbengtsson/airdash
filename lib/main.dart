@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'interface/setup_screen.dart';
-import 'interface/window_manager.dart';
 import 'reporting/sentry_setup.dart';
 
 void main() async {
@@ -14,7 +13,6 @@ void main() async {
       await SentryManager.setup(options);
     },
     appRunner: () {
-      AppWindowManager().setupWindow();
       return runApp(const ProviderScope(child: App()));
     },
   );
