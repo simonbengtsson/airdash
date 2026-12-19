@@ -56,7 +56,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/
+    # Only the tray icons are used at runtime. The app_icon_* files are
+    # inputs for icons_launcher and should not be bundled.
+    - assets/tray_icon.png
+    - assets/tray_icon.ico
 
 msix_config:
   display_name: AirDash
