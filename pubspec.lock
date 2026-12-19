@@ -1041,10 +1041,10 @@ packages:
     dependency: "direct main"
     description:
       name: simple_peer
-      sha256: "02a1025afcec90622496c71b3d2ee8d58f61e075cbe4a383ad59291efbee5c86"
+      sha256: "7874976b97bfb074ff7a721b0e2af661082899c2b8b5eb3727dbe6da64aaabd2"
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.0"
+    version: "1.1.1"
   sky_engine:
     dependency: transitive
     description: flutter

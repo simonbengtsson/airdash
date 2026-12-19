@@ -60,6 +60,9 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   String? receivingStatus;
 
   var isPickingFile = false;
+  // True while file_picker copies the picked files into the app cache, which
+  // can take a while for large videos
+  var isPreparingFile = false;
 
   static const communicatorChannel =
       MethodChannel('io.flown.airdash/communicator');
@@ -503,7 +506,8 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     Device? selectedDevice = ref.watch(selectedDeviceProvider);
     var disabled = selectedPayload == null ||
         selectedDevice == null ||
-        sendingStatus != null;
+        sendingStatus != null ||
+        isPreparingFile;
     return OutlinedButton(
       onPressed: disabled
           ? null
@@ -571,13 +575,33 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> openFilePicker(FileType type) async {
     isPickingFile = true;
     List<File> files = [];
-    if (type == FileType.media) {
-      // Only use file_picker on mobile iOS to picker media.
-      // file_picker was not working without hacks on linux
-      var result = await FilePicker.pickFiles(
-        dialogTitle: 'Image or Video',
-        type: FileType.media,
-      );
+    // file_picker is used for media (file_picker was not working without
+    // hacks on linux) and for all files on Android, since file_selector reads
+    // the whole file into memory on Android which crashes on large files.
+    if (type == FileType.media || Platform.isAndroid) {
+      List<PlatformFile> result;
+      try {
+        result = await FilePicker.pickFiles(
+          dialogTitle: type == FileType.media ? 'Image or Video' : null,
+          type: type,
+          onFileLoading: (status) {
+            if (!mounted) return;
+            setState(() {
+              isPreparingFile = status == FilePickerStatus.picking;
+            });
+          },
+        );
+      } catch (error, stack) {
+        ErrorLogger.logStackError('filePickerError', error, stack);
+        showToast('Could not read selected file');
+        result = [];
+      } finally {
+        if (mounted && isPreparingFile) {
+          setState(() {
+            isPreparingFile = false;
+          });
+        }
+      }
       for (var file in result) {
         String? filePath = file.path;
         if (filePath == null) {
@@ -828,7 +852,16 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Widget buildSelectFileArea() {
     var payload = selectedPayload;
     Widget content = buildSelectFileButton();
-    if (payload == null || payload is FilePayload && payload.files.isEmpty) {
+    if (isPreparingFile) {
+      content = const ListTile(
+        leading: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        title: Text('Preparing file...'),
+      );
+    } else if (payload == null || payload is FilePayload && payload.files.isEmpty) {
       content = buildSelectFileButton();
     } else if (payload is UrlPayload) {
       content = buildSelectedUrlTile(payload.httpUrl);

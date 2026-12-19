@@ -32,8 +32,9 @@ class Connector {
   Device localDevice;
   Signaling signaling;
 
-  String? activeTransferId;
-  Function(SignalingInfo)? signal;
+  TransferSignaling? _transfer;
+
+  String? get activeTransferId => _transfer?.transferId;
 
   RTCDataChannelInit get dcConfig {
     var dcConfig = RTCDataChannelInit();
@@ -65,7 +66,7 @@ class Connector {
     DataSender? sender;
     Object? sendError;
     var transferId = generateId(28);
-    activeTransferId = transferId;
+    _transfer = TransferSignaling(transferId);
 
     var payloadProps = await payloadProperties(payload);
     AnalyticsEvent.sendingStarted.log(<String, dynamic>{
@@ -127,7 +128,8 @@ class Connector {
         await closeConnection(sender.peer.connection);
         await sender.senderState.raFile.close();
       }
-      activeTransferId = null;
+      _endTransfer(transferId);
+      onPingResponse = null;
       signaling.receivedMessages = <String, dynamic>{};
       if (Platform.isIOS) {
         await communicatorChannel
@@ -161,13 +163,13 @@ class Connector {
         config: config,
         dataChannelConfig: dcConfig,
         verbose: true);
-    signal = peer.signal;
 
     peer.onSignal = (info) {
       messageSender
           .sendMessage(info.type, info.payload)
           .catchError(_onSignalSendError);
     };
+    await _transfer?.setPeer(peer);
     return peer;
   }
 
@@ -221,7 +223,10 @@ class Connector {
       Map<String, dynamic> offer,
       Function(Payload? payload, Object? error, String? message)
           callback) async {
-    activeTransferId = transferId;
+    // Reuse when sending to the same device, which shares the transfer id
+    if (_transfer?.transferId != transferId) {
+      _transfer = TransferSignaling(transferId);
+    }
 
     logger('RECEIVER: Starting receiving');
     callback(null, null, 'Connecting...');
@@ -236,6 +241,7 @@ class Connector {
     if (sender == null) {
       ErrorLogger.logSimpleError('Receiving file from unknown sender');
       callback(null, 'Unknown sender. Receive blocked', null);
+      _endTransfer(transferId);
       return;
     }
 
@@ -251,7 +257,6 @@ class Connector {
       var config = await getIceServerConfig();
       var peer = await Peer.create(
           config: config, dataChannelConfig: dcConfig, verbose: true);
-      signal = peer.signal;
       if (!Platform.isLinux && !Platform.isWindows) {
         await WakelockPlus.enable();
       }
@@ -264,6 +269,9 @@ class Connector {
       };
       receiver = await Receiver.create(peer);
       await peer.signal(SignalingInfo('offer', offer));
+      // After the offer so queued candidates are added to a peer that has
+      // its remote description
+      await _transfer?.setPeer(peer);
       await receiver.connect();
       String? lastProgressStr;
       var payload = await receiver.waitForFinish((fileProgress, totalFileSize) {
@@ -299,7 +307,7 @@ class Connector {
       if (!Platform.isLinux && !Platform.isWindows) {
         await WakelockPlus.disable();
       }
-      activeTransferId = null;
+      _endTransfer(transferId);
       signaling.receivedMessages = <String, dynamic>{};
       logger('RECEIVER: Receiver cleanup finished');
 
@@ -388,7 +396,8 @@ class Connector {
               "Transfer already in progress $activeTransferId. Attempted $transferId");
         }
       } else {
-        if (activeTransferId == transferId) {
+        var transfer = _transfer;
+        if (transfer != null && transfer.transferId == transferId) {
           if (type == 'pingResponse') {
             onPingResponse?.call(remoteVersion);
           } else if ([
@@ -396,18 +405,7 @@ class Connector {
             'receiverIceCandidate',
             'answer',
           ].contains(type)) {
-            var signal = this.signal;
-            if (signal == null) {
-              logger('SIGNALING: Peer not ready, ignored $type');
-              return;
-            }
-            // Fails e.g. when an ice candidate arrives before the remote
-            // description is set or after the connection is closed. A failed
-            // connection surfaces as a timeout shown to the user.
-            await Future(() => signal(SignalingInfo(type, payload)))
-                .catchError((Object error) {
-              logger('SIGNALING: Could not handle $type: $error');
-            });
+            await transfer.handle(SignalingInfo(type, payload));
           } else {
             ErrorLogger.logSimpleError(
                 'invalidMessageType', <String, dynamic>{'type': type});
@@ -418,6 +416,12 @@ class Connector {
         }
       }
     });
+  }
+
+  void _endTransfer(String transferId) {
+    if (_transfer?.transferId == transferId) {
+      _transfer = null;
+    }
   }
 
   // Sending signaling messages fails when the connection to Firestore drops.
@@ -476,5 +480,54 @@ class MessageSender {
       'sender': sender.encode(),
     });
     await signaling.sendMessage(sender.id, remoteId, json);
+  }
+}
+
+/// Routes signaling messages to the peer of one transfer.
+///
+/// Messages can arrive before the peer is created (e.g. while the ice server
+/// config is loaded), so they are queued and delivered once it is. Keeping
+/// this per transfer also ensures a new transfer never reaches the peer of a
+/// previous one.
+class TransferSignaling {
+  static const maxPendingMessages = 50;
+
+  final String transferId;
+  Peer? _peer;
+  final List<SignalingInfo> _pending = [];
+
+  TransferSignaling(this.transferId);
+
+  Future<void> setPeer(Peer peer) async {
+    _peer = peer;
+    var pending = [..._pending];
+    _pending.clear();
+    for (var info in pending) {
+      await _deliver(peer, info);
+    }
+  }
+
+  Future<void> handle(SignalingInfo info) async {
+    var peer = _peer;
+    if (peer == null) {
+      if (_pending.length >= maxPendingMessages) {
+        logger('SIGNALING: Too many queued messages, ignored ${info.type}');
+        return;
+      }
+      _pending.add(info);
+      logger('SIGNALING: Peer not ready, queued ${info.type}');
+      return;
+    }
+    await _deliver(peer, info);
+  }
+
+  // Fails e.g. when a candidate arrives after the connection is closed. A
+  // failed connection surfaces as a timeout that is shown to the user.
+  Future<void> _deliver(Peer peer, SignalingInfo info) async {
+    try {
+      await peer.signal(info);
+    } catch (error) {
+      logger('SIGNALING: Could not handle ${info.type}: $error');
+    }
   }
 }

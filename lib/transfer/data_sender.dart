@@ -104,7 +104,7 @@ class DataSender {
     var bytes = builder.toBytes();
 
     inFlightMessageCount += 1;
-    logger('Increased inFlightMessageCount $inFlightMessageCount');
+    print('SENDER: Increased inFlightMessageCount $inFlightMessageCount');
 
     if (useBinaryMessage) {
       await peer.sendBinary(bytes);
@@ -244,7 +244,7 @@ class DataSender {
     }
     senderState.acknowledgedChunk = finishedChunk;
     inFlightMessageCount -= 1;
-    logger('SENDER: Decreased inFlightMessageCount $inFlightMessageCount');
+    print('SENDER: Decreased inFlightMessageCount $inFlightMessageCount');
     print(
         'SENDER: Received ack for chunk: $finishedChunk Completed: $fileCompleted');
 

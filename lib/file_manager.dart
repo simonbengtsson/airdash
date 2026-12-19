@@ -84,17 +84,22 @@ class FileManager {
       // Needs to cancel to avoid deleting temporary files
       // Could be improved by checking specific active transfers
       print('FILE_MANAGER: Canceling file clean due to active transfer');
+      pendingClean = false;
       return;
     }
+
+    // Only files registered before this point are candidates. Files selected
+    // or received during the delay below (e.g. a share intent at launch or a
+    // transfer starting) are in use and must not be deleted.
+    var prefs = await SharedPreferences.getInstance();
+    var candidates = prefs.getStringList('temporary_files') ?? [];
 
     // Could potentially be performance heavy so delay to after start
     await Future<void>.delayed(const Duration(seconds: 3));
 
     var tmpDir = await getTemporaryDirectory();
     print('Temporary dir: ${tmpDir.path}');
-    var prefs = await SharedPreferences.getInstance();
-    var tmpFiles = prefs.getStringList('temporary_files') ?? [];
-    for (var path in tmpFiles.toList()) {
+    for (var path in candidates) {
       var selectedPaths = selectedPayload is FilePayload
           ? selectedPayload.files.map((it) => it.path)
           : <String>[];
@@ -104,9 +109,11 @@ class FileManager {
         continue;
       }
 
-      // Remove file no matter if deletion succeeds or not
+      // Remove file no matter if deletion succeeds or not. Read the latest
+      // list so paths added by addUsedFile meanwhile are kept.
+      var tmpFiles = prefs.getStringList('temporary_files') ?? [];
       tmpFiles.remove(path);
-      prefs.setStringList('temporary_files', tmpFiles);
+      await prefs.setStringList('temporary_files', tmpFiles);
 
       try {
         var file = File(path);
