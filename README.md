@@ -57,8 +57,6 @@ Prepare
 
 - Update libraries
 - flutter pub get
-- cd ios && pod update
-- cd macos && pod update
 - Update changelog.md and version in pubspec.yaml and snapcraft.yaml
 - git commit -am vX.X.X
 - git tag "vX.X.X"

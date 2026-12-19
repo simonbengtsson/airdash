@@ -2,7 +2,7 @@ name: airdash
 description: Share files anywhere
 publish_to: "none"
 
-version: 2.0.159+159
+version: 3.0.0+300
 
 environment:
   sdk: ^3.9.0

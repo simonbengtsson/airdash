@@ -8,14 +8,18 @@ class VersionEditor {
     var pubspecFile = File(Config.localPubspecPath);
     var snapcraftFile = File(Config.localSnapcraftPath);
     var oldVersion = readCurrentVersion();
+    var oldBuild = readCurrentBuildNumber();
     var newVersion = [oldVersion[0], oldVersion[1], oldVersion[2] + 1];
+    // The build number must keep increasing across all versions (Google Play
+    // rejects lower version codes), so it is bumped separately from the patch.
+    var newBuild = oldBuild + 1;
 
     _replaceLine(snapcraftFile, "version: \"${oldVersion.join('.')}\"",
         "version: \"${newVersion.join('.')}\"");
     _replaceLine(
         pubspecFile,
-        'version: ${oldVersion.join('.')}+${oldVersion[2]}',
-        'version: ${newVersion.join('.')}+${newVersion[2]}');
+        'version: ${oldVersion.join('.')}+$oldBuild',
+        'version: ${newVersion.join('.')}+$newBuild');
 
     if (shouldCommit) {
       runLocalCommand('git reset');
@@ -40,6 +44,13 @@ class VersionEditor {
         versionLine.substring('version: '.length, versionLine.indexOf('+'));
     var parts = versionPart.split('.').map((it) => int.parse(it));
     return parts.toList();
+  }
+
+  int readCurrentBuildNumber() {
+    var content = File(Config.localPubspecPath).readAsStringSync();
+    var versionLine =
+        content.split('\n').firstWhere((line) => line.startsWith('version:'));
+    return int.parse(versionLine.substring(versionLine.indexOf('+') + 1).trim());
   }
 
   void _replaceLine(File file, Pattern lineMatch, String newLine) {
