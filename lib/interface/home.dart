@@ -1022,7 +1022,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   void showDropOverlay() {
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.white.withOpacity(0.95),
+      barrierColor: Colors.white.withValues(alpha: 0.95),
       barrierDismissible: false,
       barrierLabel: 'Dialog',
       transitionDuration: const Duration(milliseconds: 0),

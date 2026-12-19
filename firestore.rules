@@ -1,11 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /messages/{document=**} {
-      allow read, write: if true;
+    // WebRTC signaling. Each device listens to its own subcollection and
+    // deletes messages once handled. Messages are never updated.
+    match /messages/{deviceId}/messages/{messageId} {
+      allow read, delete: if request.auth != null;
+      allow create: if request.auth != null && isValidMessage(deviceId);
     }
+
     match /appInfo/{document=**} {
       allow read: if true;
+    }
+
+    function isValidMessage(deviceId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(
+          ['date', 'senderId', 'receiverId', 'message', 'version'])
+        && data.receiverId == deviceId
+        && data.senderId is string && data.senderId.size() <= 100
+        && data.message is string && data.message.size() <= 100000
+        && data.date is timestamp;
     }
   }
 }

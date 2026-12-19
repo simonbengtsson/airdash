@@ -14,6 +14,6 @@ final darkTheme = ThemeData.dark(useMaterial3: true).copyWith(
     seedColor: _primaryColor,
   ),
   textTheme: TextTheme(
-    titleSmall: TextStyle(color: Colors.white.withOpacity(0.87)),
+    titleSmall: TextStyle(color: Colors.white.withValues(alpha: 0.87)),
   ),
 );

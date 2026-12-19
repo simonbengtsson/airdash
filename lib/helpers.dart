@@ -22,7 +22,8 @@ import 'transfer/signaling.dart';
 var communicatorChannel = const MethodChannel('io.flown.airdash/communicator');
 
 // https://stackoverflow.com/a/62486490/827047
-var random = Random();
+// Ids are used as unguessable keys for signaling, so they must be secure.
+var random = Random.secure();
 
 String generateId(int len) {
   const chars =
@@ -164,7 +165,8 @@ bool isMobile() {
 MaterialColor createMaterialColor(Color color) {
   var strengths = <double>[.05];
   final swatch = <int, Color>{};
-  final int r = color.red, g = color.green, b = color.blue;
+  int channel(double value) => (value * 255.0).round().clamp(0, 255);
+  final int r = channel(color.r), g = channel(color.g), b = channel(color.b);
 
   for (int i = 1; i < 10; i++) {
     strengths.add(0.1 * i);
@@ -178,7 +180,7 @@ MaterialColor createMaterialColor(Color color) {
       1,
     );
   }
-  return MaterialColor(color.value, swatch);
+  return MaterialColor(color.toARGB32(), swatch);
 }
 
 class SingleCompleter<T> {
