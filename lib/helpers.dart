@@ -43,7 +43,9 @@ Future<Directory> getTemporaryFolder() async {
 }
 
 String formatDataSpeed(int bytes, Duration duration) {
-  double seconds = duration.inMilliseconds.toDouble() / 1000;
+  // Two progress updates can land in the same millisecond, guard against
+  // dividing by zero (Infinity/NaN can't be rounded to an int).
+  double seconds = max(duration.inMicroseconds, 1) / 1000000;
   var kb = (bytes / 1000) * 8;
   if (kb < 1000) {
     var kbps = (kb / seconds).round();
