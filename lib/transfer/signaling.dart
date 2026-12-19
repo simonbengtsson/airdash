@@ -127,12 +127,23 @@ class Signaling {
             DateTime.now().millisecondsSinceEpoch - date.millisecondsSinceEpoch;
         logger(
             'SIGNALING: Removing old message $message $senderId ${date.millisecondsSinceEpoch} $diff');
-        await doc.reference.delete();
+        await _deleteMessage(doc);
         continue;
       }
 
       onMessage(message, senderId);
+      await _deleteMessage(doc);
+    }
+  }
+
+  // Deleting can fail when the connection drops (e.g. app in background or
+  // network change). The message is already marked as received, and a
+  // lingering doc is cleaned up as an old message later, so just log locally.
+  Future<void> _deleteMessage(Document doc) async {
+    try {
       await doc.reference.delete();
+    } on GrpcError catch (error) {
+      logger('SIGNALING: Failed to delete message ${doc.id}: $error');
     }
   }
 

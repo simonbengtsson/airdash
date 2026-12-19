@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -76,12 +77,14 @@ class Analytics {
   static final _manager = AnalyticsManager();
 
   static void logEvent(AnalyticsEvent event, [Map<String, dynamic>? props]) {
-    _manager
-        .logEvent(event.name, props ?? <String, String>{})
-        .catchError((Object error, StackTrace stack) {
+    _manager.logEvent(event.name, props ?? <String, String>{}).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
       print('ANALYTICS: Error when posting event ${event.name}');
       ErrorLogger.logError(
-          AnalyticsLogError('analyticsEventError', error, stack));
+        AnalyticsLogError('analyticsEventError', error, stack),
+      );
     });
   }
 
@@ -95,14 +98,43 @@ class Analytics {
     _manager
         .updateMixpanelProfile(FirebaseAuth.instance.userId, userProps)
         .catchError((Object error, StackTrace stack) {
-      ErrorLogger.logError(
-          AnalyticsLogError('analyticsProfileError', error, stack));
-    });
+          if (isNetworkError(error)) {
+            logger(
+              'ANALYTICS: Could not reach Mixpanel to update profile: $error',
+            );
+            return;
+          }
+          ErrorLogger.logError(
+            AnalyticsLogError('analyticsProfileError', error, stack),
+          );
+        });
   }
 }
 
+/// Network failures such as DNS lookups blocked by ad blockers (common for
+/// api.mixpanel.com) or being offline. These are expected and not reported.
+bool isNetworkError(Object error) {
+  return error is http.ClientException ||
+      error is IOException ||
+      error is TimeoutException;
+}
+
 class AnalyticsManager {
+  static const maxPendingRequests = 100;
+  // Mixpanel's /track endpoint rejects events older than 5 days
+  static const maxEventAge = Duration(days: 5);
   static var loggedEvents = <dynamic, dynamic>{};
+
+  bool _isTooOldForMixpanel(Map<String, dynamic> request) {
+    var properties = request['properties'];
+    if (properties is! Map) return false;
+    var time = properties['time'];
+    if (time is! int) return false;
+    var age = DateTime.now().difference(
+      DateTime.fromMillisecondsSinceEpoch(time),
+    );
+    return age > maxEventAge;
+  }
 
   Future<int> getBuildNumber() async {
     PackageInfo packageInfo = await PackageInfo.fromPlatform();
@@ -149,7 +181,8 @@ class AnalyticsManager {
     prefs.setInt('appOpenCount', appOpens);
 
     var info = deviceInfo.data;
-    String model = info['utsname']?['machine'] as String? ??
+    String model =
+        info['utsname']?['machine'] as String? ??
         info['model'] as String? ??
         '';
     String deviceName =
@@ -190,7 +223,9 @@ class AnalyticsManager {
   }
 
   Future<void> updateMixpanelProfile(
-      String userId, Map<String, dynamic> props) async {
+    String userId,
+    Map<String, dynamic> props,
+  ) async {
     var mixPanelToken = Config.mixpanelProjectToken;
     if (mixPanelToken == null) {
       print('ANALYTICS: Would have updated profile $userId');
@@ -244,8 +279,11 @@ class AnalyticsManager {
     };
     queueRequest(body);
 
-    var crumb =
-        Breadcrumb(message: eventName, category: 'analytics', data: props);
+    var crumb = Breadcrumb(
+      message: eventName,
+      category: 'analytics',
+      data: props,
+    );
     Sentry.addBreadcrumb(crumb);
   }
 
@@ -254,7 +292,8 @@ class AnalyticsManager {
 
     var rawRequests = prefs.getString('pendingMixpanelRequests');
     var requests = List<Map<String, dynamic>>.from(
-        jsonDecode(rawRequests ?? '[]') as List);
+      jsonDecode(rawRequests ?? '[]') as List,
+    );
 
     while (requests.isNotEmpty) {
       var request = requests.removeLast();
@@ -267,27 +306,52 @@ class AnalyticsManager {
       }
       AnalyticsManager.loggedEvents[request['airdash_event_id']] = true;
 
+      if (_isTooOldForMixpanel(request)) {
+        logger('ANALYTICS: Dropped stale event "${request['event']}"');
+        continue;
+      }
+
       if (Config.sendErrorAndAnalyticsLogs) {
-        var mixpanelApiUrl =
-            Uri.parse('https://api.mixpanel.com/track?verbose=1&ip=1');
+        var mixpanelApiUrl = Uri.parse(
+          'https://api.mixpanel.com/track?verbose=1&ip=1',
+        );
         logger('ANALYTICS: Will post event "${request['event']}"');
-        var response =
-            await http.post(mixpanelApiUrl, headers: headers, body: current);
+        http.Response response;
+        try {
+          response = await http.post(
+            mixpanelApiUrl,
+            headers: headers,
+            body: current,
+          );
+        } catch (error) {
+          if (!isNetworkError(error)) rethrow;
+          // Keep this and the remaining events queued for the next attempt
+          AnalyticsManager.loggedEvents.remove(request['airdash_event_id']);
+          requests.add(request);
+          logger('ANALYTICS: Could not reach Mixpanel, will retry: $error');
+          break;
+        }
 
         var body = jsonDecode(response.body) as Map<String, dynamic>;
-        if (body['status'] != 1) {
-          ErrorLogger.logError(LogError(
-              'analyticsEventNotAccepted', null, null, <String, dynamic>{
-            'body': response.body,
-            'status': response.statusCode,
-            'reason': response.reasonPhrase,
-            'event': current,
-          }));
+        var error = body['error'];
+        if (error is String && error.contains('in the past')) {
+          // Can still happen if the device clock is off
+          logger('ANALYTICS: Mixpanel rejected stale event: $error');
+        } else if (body['status'] != 1) {
+          ErrorLogger.logError(
+            LogError('analyticsEventNotAccepted', null, null, <String, dynamic>{
+              'body': response.body,
+              'status': response.statusCode,
+              'reason': response.reasonPhrase,
+              'event': current,
+            }),
+          );
         }
       }
 
       logger(
-          'ANALYTICS: Logged event "${request['event']}" (sent: ${Config.sendErrorAndAnalyticsLogs})');
+        'ANALYTICS: Logged event "${request['event']}" (sent: ${Config.sendErrorAndAnalyticsLogs})',
+      );
     }
 
     var json = jsonEncode(requests);
@@ -300,16 +364,10 @@ class AnalyticsManager {
     var requests = jsonDecode(rawRequests ?? '[]') as List;
     requests.add(body);
 
-    if (requests.length > 100) {
-      var prefs = await SharedPreferences.getInstance();
-      var hasPosted = prefs.getBool('tooManyAnalyticsEventsPosted') ?? false;
-      if (hasPosted) {
-        ErrorLogger.logSimpleError('tooManyAnalyticsEvents', <String, dynamic>{
-          'count': requests.length,
-        });
-        requests.removeAt(0);
-        await prefs.setBool('tooManyAnalyticsEventsPosted', true);
-      }
+    // Devices that can never reach Mixpanel would otherwise grow this forever
+    if (requests.length > maxPendingRequests) {
+      requests.removeRange(0, requests.length - maxPendingRequests);
+      logger('ANALYTICS: Dropped oldest pending events');
     }
 
     var json = jsonEncode(requests);
@@ -319,7 +377,9 @@ class AnalyticsManager {
   }
 
   Map<String, dynamic> _unifyProps(
-      Map<String, dynamic> props, String eventName) {
+    Map<String, dynamic> props,
+    String eventName,
+  ) {
     for (var key in props.keys) {
       dynamic value = props[key] ?? '(null)';
       if (value is DateTime) {
