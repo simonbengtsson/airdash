@@ -1,0 +1,87 @@
+name: Build Windows & Linux
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      # lib/env.dart is gitignored, generate it from the APP_ENV_JSON secret
+      # (same format as `dart run tools/scripts.dart app_env` writes).
+      - name: Create lib/env.dart
+        shell: bash
+        env:
+          APP_ENV_JSON: ${{ secrets.APP_ENV_JSON }}
+        run: |
+          test -n "$APP_ENV_JSON" || { echo "APP_ENV_JSON secret is missing"; exit 1; }
+          printf '// Generated file. Do not edit.\nvar environment = <String, String>%s;\n' "$APP_ENV_JSON" > lib/env.dart
+
+      - run: flutter pub get
+
+      # Builds the Windows release and packages it as an msix (store: true, unsigned).
+      - run: dart run msix:create
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $release = "build/windows/x64/runner/Release"
+          Move-Item (Get-ChildItem "$release/*.msix" | Select-Object -First 1).FullName dist/airdash.msix
+          Compress-Archive -Path "$release/*" -DestinationPath dist/airdash-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: airdash-windows-x64
+          path: dist/*
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Create lib/env.dart
+        env:
+          APP_ENV_JSON: ${{ secrets.APP_ENV_JSON }}
+        run: |
+          test -n "$APP_ENV_JSON" || { echo "APP_ENV_JSON secret is missing"; exit 1; }
+          printf '// Generated file. Do not edit.\nvar environment = <String, String>%s;\n' "$APP_ENV_JSON" > lib/env.dart
+
+      - run: flutter pub get
+
+      - run: flutter build linux --release
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          tar -czf dist/airdash-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: airdash-linux-x64
+          path: dist/*
