@@ -81,24 +81,25 @@ Android
 - open https://play.google.com/console/u/0/developers/6822011924129869646/app/4975414306006741094/tracks/production
 - App Bundle Explorer -> Download signed apk -> build/airdash.apk
 
+Windows and Linux (GitHub Actions)
+
+- Pushing the vX.X.X tag runs the "Build Windows & Linux" workflow (.github/workflows/build-desktop.yml)
+  - Run it manually with gh workflow run build-desktop.yml (or from the Actions tab)
+  - Requires the APP_ENV_JSON repo secret (the map from lib/env.dart)
+- Wait for it to finish: gh run watch
+- Download the files straight into build/:
+  - RUN_ID=$(gh run list --workflow build-desktop.yml -L 1 --json databaseId -q '.[0].databaseId')
+  - gh run download $RUN_ID -n airdash-windows-x64 -D build
+  - gh run download $RUN_ID -n airdash-linux-x64 -D build
+  - Gives build/airdash.msix, build/airdash-windows-x64.zip, build/airdash-linux-x64.tar.gz and build/airdash.snap
+
 Windows
 
-- Open Windows in VMWare
-- Open ~\Documents\airdash in vs code
-- git pull -r && flutter pub get
-- dart run msix:create
-- Copy msix file to build/airdash.msix
-- Create new update -> open https://partner.microsoft.com/en-us/dashboard/products/9NL9K7CSG30T
+- Create new update with airdash.msix -> open https://partner.microsoft.com/en-us/dashboard/products/9NL9K7CSG30T
 
-Linux
+Linux (Snap Store)
 
-- Open Ubuntu in VMWare
-- Open ~\Documents\airdash in vs code
-- git pull -r && flutter pub get
-- snapcraft clean --use-lxd # required
-- snapcraft --output build/airdash.snap --use-lxd
 - snapcraft upload --release=stable build/airdash.snap
-- Copy to mac ./build/airdash.snap (send.vis.ee for example)
 
 Create Github release
 
@@ -107,4 +108,6 @@ Create Github release
   - build/airdash.apk
   - build/airdash.dmg
   - build/airdash.msix
+  - build/airdash-windows-x64.zip
+  - build/airdash-linux-x64.tar.gz
   - build/airdash.snap

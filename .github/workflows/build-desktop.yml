@@ -54,6 +54,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Create lib/env.dart
+        env:
+          APP_ENV_JSON: ${{ secrets.APP_ENV_JSON }}
+        run: |
+          test -n "$APP_ENV_JSON" || { echo "APP_ENV_JSON secret is missing"; exit 1; }
+          printf '// Generated file. Do not edit.\nvar environment = <String, String>%s;\n' "$APP_ENV_JSON" > lib/env.dart
+
+      # Build the snap first, while the checkout is clean: snapcraft copies the
+      # whole repo (source: .) and a local build/ folder would end up in it.
+      - uses: snapcore/action-build@v1
+        id: snap
+
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
@@ -65,13 +77,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Create lib/env.dart
-        env:
-          APP_ENV_JSON: ${{ secrets.APP_ENV_JSON }}
-        run: |
-          test -n "$APP_ENV_JSON" || { echo "APP_ENV_JSON secret is missing"; exit 1; }
-          printf '// Generated file. Do not edit.\nvar environment = <String, String>%s;\n' "$APP_ENV_JSON" > lib/env.dart
-
       - run: flutter pub get
 
       - run: flutter build linux --release
@@ -80,6 +85,7 @@ jobs:
         run: |
           mkdir -p dist
           tar -czf dist/airdash-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+          mv "${{ steps.snap.outputs.snap }}" dist/airdash.snap
 
       - uses: actions/upload-artifact@v7
         with:
