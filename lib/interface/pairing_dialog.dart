@@ -16,8 +16,11 @@ class PairingDialog extends StatefulWidget {
   final Device localDevice;
   final Function(Device) onPair;
 
-  const PairingDialog(
-      {super.key, required this.localDevice, required this.onPair});
+  const PairingDialog({
+    super.key,
+    required this.localDevice,
+    required this.onPair,
+  });
 
   @override
   State<PairingDialog> createState() => PairingDialogState();
@@ -48,7 +51,8 @@ class PairingDialogState extends State<PairingDialog> {
       contentPadding: const EdgeInsets.only(left: 24, right: 24, top: 15),
       insetPadding: const EdgeInsets.all(0),
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(10.0))),
+        borderRadius: BorderRadius.all(Radius.circular(10.0)),
+      ),
       title: const Text('Pair New Device'),
       content: Container(
         constraints: const BoxConstraints(maxWidth: 300),
@@ -57,7 +61,8 @@ class PairingDialogState extends State<PairingDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                  'Enter the pairing code from another device below. Also enter your pairing code on that device.'),
+                'Enter the pairing code from another device below. Also enter your pairing code on that device.',
+              ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -71,37 +76,37 @@ class PairingDialogState extends State<PairingDialog> {
                       child: SizedBox(
                         width: 90,
                         child: TextField(
-                            style: const TextStyle(
-                              letterSpacing: 3,
-                              fontWeight: FontWeight.bold,
-                              height: 1,
-                            ),
-                            enabled: statusMessage == null,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            autofocus: true,
-                            controller: addReceiverIdController,
-                            keyboardType: TextInputType.number,
-                            onSubmitted: isPairingEnabled
-                                ? null
-                                : (text) async {
-                                    await handlePairing();
-                                  },
-                            onChanged: (text) {
-                              setState(() {
-                                errorMessage = null;
-                                remotePairingCode = text;
-                              });
-                            },
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              hintText: '',
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9]')),
-                              LengthLimitingTextInputFormatter(4),
-                            ]),
+                          style: const TextStyle(
+                            letterSpacing: 3,
+                            fontWeight: FontWeight.bold,
+                            height: 1,
+                          ),
+                          enabled: statusMessage == null,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          autofocus: true,
+                          controller: addReceiverIdController,
+                          keyboardType: TextInputType.number,
+                          onSubmitted: isPairingEnabled
+                              ? null
+                              : (text) async {
+                                  await handlePairing();
+                                },
+                          onChanged: (text) {
+                            setState(() {
+                              errorMessage = null;
+                              remotePairingCode = text;
+                            });
+                          },
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                            hintText: '',
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
+                            LengthLimitingTextInputFormatter(4),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -114,11 +119,14 @@ class PairingDialogState extends State<PairingDialog> {
                   const Text('Your Pairing Code', style: TextStyle(height: 2)),
                   Padding(
                     padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
-                    child: Text(localPairingCode,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 3,
-                            fontSize: 20)),
+                    child: Text(
+                      localPairingCode,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 3,
+                        fontSize: 20,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -127,7 +135,11 @@ class PairingDialogState extends State<PairingDialog> {
                   padding: const EdgeInsets.symmetric(vertical: 16.0),
                   child: Container(
                     padding: const EdgeInsets.only(
-                        top: 8, bottom: 8, right: 15, left: 15),
+                      top: 8,
+                      bottom: 8,
+                      right: 15,
+                      left: 15,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(100),
                       color: Theme.of(context).colorScheme.error,
@@ -135,7 +147,8 @@ class PairingDialogState extends State<PairingDialog> {
                     child: Text(
                       errorMessage ?? '',
                       style: TextStyle(
-                          color: Theme.of(context).colorScheme.onError),
+                        color: Theme.of(context).colorScheme.onError,
+                      ),
                     ),
                   ),
                 ),
@@ -205,7 +218,9 @@ class PairingDialogState extends State<PairingDialog> {
   }
 
   Future<Map<String, dynamic>> pairRemote(
-      String localCode, String remoteCode) async {
+    String localCode,
+    String remoteCode,
+  ) async {
     logger('PAIRING: Started pairing with $remoteCode');
 
     var reqBody = jsonEncode({
@@ -221,13 +236,15 @@ class PairingDialogState extends State<PairingDialog> {
 
     logger('MAIN: Pairing request $reqBody');
 
-    var result = await http.post(
-      Uri.parse(Config.getPairingFunctionUrl()),
-      headers: <String, String>{
-        'Content-Type': 'application/json; charset=UTF-8',
-      },
-      body: reqBody,
-    ).timeout(const Duration(seconds: 70));
+    var result = await http
+        .post(
+          Uri.parse(Config.getPairingFunctionUrl()),
+          headers: <String, String>{
+            'Content-Type': 'application/json; charset=UTF-8',
+          },
+          body: reqBody,
+        )
+        .timeout(const Duration(seconds: 70));
 
     Map<String, dynamic>? body;
     try {
@@ -236,8 +253,10 @@ class PairingDialogState extends State<PairingDialog> {
     // 408 is the Cloud Functions proxy timing out the request, which only
     // happens when the other device never matched our codes.
     if (body?['error'] == 'timeout' || result.statusCode == 408) {
-      throw AppException('pairingTimeout',
-          'Pairing timed out. Check that you started pairing on both devices and that the codes match.');
+      throw AppException(
+        'pairingTimeout',
+        'Pairing timed out. Check that you started pairing on both devices and that the codes match.',
+      );
     }
     if (body == null || result.statusCode != 200) {
       throw LogError('pairingHttpError', null, null, <String, dynamic>{

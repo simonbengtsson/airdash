@@ -65,7 +65,8 @@ class Receiver {
     }
 
     print(
-        'RECEIVER: Chunk received ${message.chunkStart} of ${message.fileSize} of ${message.filename}');
+      'RECEIVER: Chunk received ${message.chunkStart} of ${message.fileSize} of ${message.filename}',
+    );
     var tmpFile = await state.tmpFile();
     await tmpFile.writeAsBytes(message.chunk, mode: FileMode.append);
     var writtenLength = message.chunkStart + message.chunk.length;
@@ -79,7 +80,9 @@ class Receiver {
     });
     await peer.sendText(json);
     statusUpdateCallback?.call(
-        writtenLength / message.fileSize, message.fileSize);
+      writtenLength / message.fileSize,
+      message.fileSize,
+    );
     state.pendingMessages.remove(nextChunk);
 
     state.lastHandledMessage = message;
@@ -102,18 +105,23 @@ class Receiver {
       notifier?.call();
     }
     print(
-        'RECEIVER: Sent ack for chunk ${message.chunkStart}-${message.chunkStart + message.chunk.length}. Completed: $fileCompleted');
+      'RECEIVER: Sent ack for chunk ${message.chunkStart}-${message.chunkStart + message.chunk.length}. Completed: $fileCompleted',
+    );
   }
 
   Future<void> connect() async {
     var firstMessageCompleter = SingleCompleter<String>();
     // Use a higher timeout than sender so that errors are originated from
     // sender if possible
-    var firstMessage = firstMessageCompleter.future
-        .timeout(const Duration(seconds: 20), onTimeout: () {
-      throw AppException("receiverWebrtcConnectionFailed",
-          "Could not connect to sending device. Check your internet connection and try again.");
-    });
+    var firstMessage = firstMessageCompleter.future.timeout(
+      const Duration(seconds: 20),
+      onTimeout: () {
+        throw AppException(
+          "receiverWebrtcConnectionFailed",
+          "Could not connect to sending device. Check your internet connection and try again.",
+        );
+      },
+    );
 
     // Also bounded by the timeout above since connect() waits for the data
     // channel to open, which never happens if the peers can't connect
@@ -125,9 +133,12 @@ class Receiver {
           state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
         await closeConnection(peer.connection);
       } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
-        waitForPayload.completeError(AppException(
+        waitForPayload.completeError(
+          AppException(
             "receiverConnectionClosedDuringTransfer",
-            'Connection was closed during transfer. Check your internet connection and try again.'));
+            'Connection was closed during transfer. Check your internet connection and try again.',
+          ),
+        );
       }
     };
 
@@ -137,7 +148,10 @@ class Receiver {
         await processMessage();
       } catch (error, stack) {
         ErrorLogger.logStackError(
-            'receiverMessageProcessingError', error, stack);
+          'receiverMessageProcessingError',
+          error,
+          stack,
+        );
         waitForPayload.completeError('Could not process message');
         closeConnection(peer.connection);
       }
@@ -156,12 +170,14 @@ class Receiver {
 
       messageCompleter?.complete(true);
       messageCompleter = SingleCompleter();
-      await messageCompleter!.future.timeout(const Duration(seconds: 20),
-          onTimeout: () {
-        waitForPayload.completeError(dataChannelTimeoutError());
-        closeConnection(peer.connection);
-        return true;
-      });
+      await messageCompleter!.future.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          waitForPayload.completeError(dataChannelTimeoutError());
+          closeConnection(peer.connection);
+          return true;
+        },
+      );
     };
     peer.onTextData = (text) async {
       try {
@@ -176,20 +192,24 @@ class Receiver {
 
       messageCompleter?.complete(true);
       messageCompleter = SingleCompleter();
-      await messageCompleter!.future.timeout(const Duration(seconds: 20),
-          onTimeout: () {
-        waitForPayload.completeError(dataChannelTimeoutError());
-        closeConnection(peer.connection);
-        return true;
-      });
+      await messageCompleter!.future.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          waitForPayload.completeError(dataChannelTimeoutError());
+          closeConnection(peer.connection);
+          return true;
+        },
+      );
     };
 
     await firstMessage;
   }
 
   AppException dataChannelTimeoutError() {
-    return AppException('receiverDataChannelTimeout',
-        'Lost connection. Check your internet connection and try again.');
+    return AppException(
+      'receiverDataChannelTimeout',
+      'Lost connection. Check your internet connection and try again.',
+    );
   }
 
   handleDataMessage(List<int> bytes) async {

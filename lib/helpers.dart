@@ -27,8 +27,10 @@ var random = Random();
 String generateId(int len) {
   const chars =
       'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890';
-  return List.generate(len, (index) => chars[random.nextInt(chars.length)])
-      .join();
+  return List.generate(
+    len,
+    (index) => chars[random.nextInt(chars.length)],
+  ).join();
 }
 
 Future<Directory> getTemporaryFolder() async {
@@ -70,19 +72,14 @@ Map<String, String> errorProps(Object error) {
 
 Future<Map<String, dynamic>> payloadProperties(Payload payload) async {
   if (payload is UrlPayload) {
-    return <String, String>{
-      'Type': 'url',
-      'URL': payload.httpUrl.toString(),
-    };
+    return <String, String>{'Type': 'url', 'URL': payload.httpUrl.toString()};
   } else if (payload is FilePayload) {
     return <String, dynamic>{
       'Type': 'file',
       ...await fileProperties(payload.files),
     };
   } else {
-    return <String, dynamic>{
-      'Type': 'unknown',
-    };
+    return <String, dynamic>{'Type': 'unknown'};
   }
 }
 
@@ -120,10 +117,7 @@ Future<Map<String, dynamic>> fileProperties(List<File> files) async {
 
 void reportError(String message, Map<String, dynamic> data) {
   var details = FlutterErrorDetails(
-    exception: {
-      'message': message,
-      'data': data,
-    },
+    exception: {'message': message, 'data': data},
     library: 'io.flown.airdash',
   );
   FlutterError.reportError(details);
@@ -232,8 +226,12 @@ Future<void> closeConnection(RTCPeerConnection connection) async {
 Future<void> sendPing(Signaling signaling, Device localDevice) async {
   try {
     var transferId = generateId(28);
-    var messageSender =
-        MessageSender(localDevice, localDevice.id, transferId, signaling);
+    var messageSender = MessageSender(
+      localDevice,
+      localDevice.id,
+      transferId,
+      signaling,
+    );
     logger('PING: Local ping sent');
     await messageSender.sendMessage('localPing', <String, String>{});
   } catch (error) {
@@ -274,8 +272,7 @@ bool isNetworkError(Object? error) {
     // UNAVAILABLE and DEADLINE_EXCEEDED
     if (error.code == 14 || error.code == 4) return true;
     // UNKNOWN when the connection dropped mid request, e.g. on network change
-    return error.code == 2 &&
-        (error.message ?? '').startsWith('HTTP/2 error');
+    return error.code == 2 && (error.message ?? '').startsWith('HTTP/2 error');
   }
   return error is http.ClientException ||
       error is IOException ||

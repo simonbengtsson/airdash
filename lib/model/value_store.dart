@@ -15,13 +15,20 @@ class ValueStore {
 
   ValueStore(this.prefs);
 
-  Future<void> persistState(Connector? connector, Device currentDevice,
-      List<Device> devices, WidgetRef ref) async {
+  Future<void> persistState(
+    Connector? connector,
+    Device currentDevice,
+    List<Device> devices,
+    WidgetRef ref,
+  ) async {
     var prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
-        'receivers', devices.map((r) => jsonEncode(r.encode())).toList());
-    Device? selectedDevice =
-        ref.read(selectedDeviceProvider.notifier).getDevice();
+      'receivers',
+      devices.map((r) => jsonEncode(r.encode())).toList(),
+    );
+    Device? selectedDevice = ref
+        .read(selectedDeviceProvider.notifier)
+        .getDevice();
     if (selectedDevice != null) {
       await prefs.setString('selectedReceivingDeviceId', selectedDevice.id);
     } else {
@@ -53,8 +60,9 @@ class ValueStore {
   Future<Directory?> getFileLocation() async {
     String? custom;
     if (Platform.isMacOS) {
-      custom =
-          await communicatorChannel.invokeMethod<String>('getFileLocation');
+      custom = await communicatorChannel.invokeMethod<String>(
+        'getFileLocation',
+      );
     } else {
       custom = prefs.getString('customFileLocation');
     }
@@ -68,8 +76,9 @@ class ValueStore {
 
   Future<void> setFileLocation(String? locationPath) async {
     if (Platform.isMacOS) {
-      await communicatorChannel.invokeMethod<void>(
-          'saveFileLocationBookmark', {'url': locationPath});
+      await communicatorChannel.invokeMethod<void>('saveFileLocationBookmark', {
+        'url': locationPath,
+      });
       return;
     }
     if (locationPath != null && locationPath.isNotEmpty) {

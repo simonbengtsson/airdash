@@ -99,19 +99,18 @@ class Analytics {
       logger('ANALYTICS: Not signed in, skipped updating profile');
       return;
     }
-    _manager
-        .updateMixpanelProfile(userId, userProps)
-        .catchError((Object error, StackTrace stack) {
-          if (isNetworkError(error)) {
-            logger(
-              'ANALYTICS: Could not reach Mixpanel to update profile: $error',
-            );
-            return;
-          }
-          ErrorLogger.logError(
-            AnalyticsLogError('analyticsProfileError', error, stack),
-          );
-        });
+    _manager.updateMixpanelProfile(userId, userProps).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
+      if (isNetworkError(error)) {
+        logger('ANALYTICS: Could not reach Mixpanel to update profile: $error');
+        return;
+      }
+      ErrorLogger.logError(
+        AnalyticsLogError('analyticsProfileError', error, stack),
+      );
+    });
   }
 }
 

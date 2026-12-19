@@ -33,32 +33,36 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        body: Center(
-            child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(loadingText),
-        if (showTryAgain)
-          TextButton(
-            onPressed: () async {
-              setState(() {
-                showTryAgain = false;
-                loadingText = 'Setting up';
-              });
-              await Future<void>.delayed(const Duration(seconds: 1));
-              await trySignIn();
-            },
-            child: const Text('Try Again'),
-          ),
-      ],
-    )));
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(loadingText),
+            if (showTryAgain)
+              TextButton(
+                onPressed: () async {
+                  setState(() {
+                    showTryAgain = false;
+                    loadingText = 'Setting up';
+                  });
+                  await Future<void>.delayed(const Duration(seconds: 1));
+                  await trySignIn();
+                },
+                child: const Text('Try Again'),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> initFirebase() async {
     var prefs = await SharedPreferences.getInstance();
     FirebaseAuth.initialize(
-        Config.firebaseApiKey, SharedPreferenceStore(prefs));
+      Config.firebaseApiKey,
+      SharedPreferenceStore(prefs),
+    );
     Firestore.initialize(Config.firebaseProjectId);
     await trySignIn();
   }
@@ -124,7 +128,7 @@ class _SetupScreenState extends State<SetupScreen> {
       } else {
         ErrorLogger.logSimpleError('missingStoredUser', <String, dynamic>{
           'firebase': firebaseUserId,
-          'stored': storedUser?.id ?? '(null)'
+          'stored': storedUser?.id ?? '(null)',
         });
       }
       FirebaseAuth.instance.signOut();

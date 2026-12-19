@@ -9,6 +9,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - functions/**
   language:
     strict-casts: true
     strict-raw-types: true

@@ -17,9 +17,7 @@ class User {
   }
 
   Map<String, dynamic> encode({bool firebase = false}) {
-    return <String, String>{
-      'id': id,
-    };
+    return <String, String>{'id': id};
   }
 }
 

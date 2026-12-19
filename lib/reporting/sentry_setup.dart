@@ -31,7 +31,8 @@ class SentryManager {
       // No need to print this here due to already printed
     } else {
       print(
-          'SENTRY: Native error logged ${throwable.runtimeType.toString()} $throwable');
+        'SENTRY: Native error logged ${throwable.runtimeType.toString()} $throwable',
+      );
     }
 
     // Don't post errors that happened during analytics calls

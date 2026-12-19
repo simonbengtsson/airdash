@@ -13,18 +13,14 @@ class Device {
   const Device(this.id, this.name, this.platform, this.userId);
 
   Device withName(String name) {
-    return Device(
-      id,
-      name,
-      platform,
-      userId,
-    );
+    return Device(id, name, platform, userId);
   }
 
   String get displayId {
     if (id.length < 5) {
-      ErrorLogger.logSimpleError(
-          'invalidIdForDisplayId', <String, String>{'id': id});
+      ErrorLogger.logSimpleError('invalidIdForDisplayId', <String, String>{
+        'id': id,
+      });
       return '';
     }
     return id.substring(0, 5);
@@ -36,8 +32,12 @@ class Device {
   }
 
   static Device decode(Map<String, dynamic> data) {
-    return Device(data['id'] as String, data['name'] as String,
-        data['platform'] as String?, data['userId'] as String?);
+    return Device(
+      data['id'] as String,
+      data['name'] as String,
+      data['platform'] as String?,
+      data['userId'] as String?,
+    );
   }
 
   Map<String, dynamic> encode() {
@@ -65,4 +65,5 @@ class SelectedDeviceNotifier extends Notifier<Device?> {
 
 final selectedDeviceProvider =
     NotifierProvider<SelectedDeviceNotifier, Device?>(
-        SelectedDeviceNotifier.new);
+      SelectedDeviceNotifier.new,
+    );

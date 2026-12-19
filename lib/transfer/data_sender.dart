@@ -35,29 +35,41 @@ class DataSender {
 
   DataSender(this.peer, this.senderState);
 
-  static Future<DataSender> create(Peer peer, File file,
-      Map<String, String> meta, int fileIndex, int totalFileCount) async {
+  static Future<DataSender> create(
+    Peer peer,
+    File file,
+    Map<String, String> meta,
+    int fileIndex,
+    int totalFileCount,
+  ) async {
     logger('SENDER: Create connection');
 
-    var sendingState =
-        await FileSendingState.create(file, meta, fileIndex, totalFileCount);
+    var sendingState = await FileSendingState.create(
+      file,
+      meta,
+      fileIndex,
+      totalFileCount,
+    );
     return DataSender(peer, sendingState);
   }
 
   Future<void> updateMaximumMessageSize() async {
     RTCSessionDescription? local = await peer.connection.getLocalDescription();
-    RTCSessionDescription? remote =
-        await peer.connection.getRemoteDescription();
+    RTCSessionDescription? remote = await peer.connection
+        .getRemoteDescription();
 
     int localMaximumSize = parseMaximumSize(local);
     int remoteMaximumSize = parseMaximumSize(remote);
     // Messages larger than 64 KB are allowed by the SDP on some platforms
     // but are unreliable in practice (seen on Windows: no chunk ever arrives).
-    int messageSize = min(min(localMaximumSize, remoteMaximumSize),
-        maximumAllowedMessageSize);
+    int messageSize = min(
+      min(localMaximumSize, remoteMaximumSize),
+      maximumAllowedMessageSize,
+    );
 
     logger(
-        'SENDER: Updated max message size: $messageSize Local: $localMaximumSize Remote: $remoteMaximumSize ');
+      'SENDER: Updated max message size: $messageSize Local: $localMaximumSize Remote: $remoteMaximumSize ',
+    );
     maximumMessageSize = messageSize;
   }
 
@@ -97,8 +109,9 @@ class DataSender {
     };
 
     List<int> header = utf8.encode('${jsonEncode(message)}\n');
-    var base64Overhead =
-        useBinaryMessage ? 0 : (0.25 * maximumMessageSize).floor();
+    var base64Overhead = useBinaryMessage
+        ? 0
+        : (0.25 * maximumMessageSize).floor();
     var bytesToRead = maximumMessageSize - header.length - base64Overhead;
     var chunk = await state.raFile.read(bytesToRead);
     var isFileRead = startByte + bytesToRead >= state.fileSize;
@@ -168,8 +181,10 @@ class DataSender {
       }
       messageTimeoutCompleter?.complete(true);
       messageTimeoutCompleter = SingleCompleter();
-      await messageTimeoutCompleter!.future.timeout(const Duration(seconds: 10),
-          onTimeout: onDataMessageTimeout);
+      await messageTimeoutCompleter!.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: onDataMessageTimeout,
+      );
     } catch (error, stack) {
       messageTimeoutCompleter?.complete(true);
       ErrorLogger.logStackError('senderSendError', error, stack);
@@ -179,13 +194,17 @@ class DataSender {
 
   bool onDataMessageTimeout() {
     if (senderState.acknowledgedChunk == null) {
-      var exception = AppException('firstDataMessageTimeout',
-          'Connection was successful, but data transfer failed. This could be an issue with the app.');
+      var exception = AppException(
+        'firstDataMessageTimeout',
+        'Connection was successful, but data transfer failed. This could be an issue with the app.',
+      );
       exception.info = "Message size $maximumMessageSize";
       senderState.completer.completeError(exception);
     } else {
-      var exception = AppException('nextBatchSendingTimeout',
-          'Lost connection. Check your internet connection on this and the receiving device.');
+      var exception = AppException(
+        'nextBatchSendingTimeout',
+        'Lost connection. Check your internet connection on this and the receiving device.',
+      );
       exception.info = "Ack chunk ${senderState.acknowledgedChunk ?? -1}";
       senderState.completer.completeError(exception);
     }
@@ -219,16 +238,24 @@ class DataSender {
         closeConnection(peer.connection);
       }
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
-        senderState.completer.completeError(AppException(
+        senderState.completer.completeError(
+          AppException(
             'senderConnectionClosed',
-            'Lost connection. Check your internet connection on this and the receiving device.'));
+            'Lost connection. Check your internet connection on this and the receiving device.',
+          ),
+        );
       }
     };
 
-    await peer.connect().timeout(const Duration(seconds: 10), onTimeout: () {
-      throw AppException("senderWebrtcConnectionFailed",
-          "Could not connect to the receiving device. Check your internet connection and try again.");
-    });
+    await peer.connect().timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {
+        throw AppException(
+          "senderWebrtcConnectionFailed",
+          "Could not connect to the receiving device. Check your internet connection and try again.",
+        );
+      },
+    );
 
     await updateMaximumMessageSize();
     logger('SENDER: Peer was connected and data channel ready');
@@ -252,12 +279,17 @@ class DataSender {
     inFlightMessageCount -= 1;
     print('SENDER: Decreased inFlightMessageCount $inFlightMessageCount');
     print(
-        'SENDER: Received ack for chunk: $finishedChunk Completed: $fileCompleted');
+      'SENDER: Received ack for chunk: $finishedChunk Completed: $fileCompleted',
+    );
 
     if (statusCallback != null &&
         !senderState.completer.completer.isCompleted) {
-      statusCallback!(finishedChunk, senderState.fileSize,
-          senderState.fileIndex, senderState.totalFileCount);
+      statusCallback!(
+        finishedChunk,
+        senderState.fileSize,
+        senderState.fileIndex,
+        senderState.totalFileCount,
+      );
     }
 
     if (!fileCompleted) {
@@ -289,15 +321,33 @@ class FileSendingState {
   var fileSendingComplete = false;
   var sendChunkLock = false;
 
-  FileSendingState(this.file, this.raFile, this.filename, this.fileSize,
-      this.meta, this.fileIndex, this.totalFileCount);
+  FileSendingState(
+    this.file,
+    this.raFile,
+    this.filename,
+    this.fileSize,
+    this.meta,
+    this.fileIndex,
+    this.totalFileCount,
+  );
 
-  static Future<FileSendingState> create(File file, Map<String, String> meta,
-      int fileIndex, int totalFileCount) async {
+  static Future<FileSendingState> create(
+    File file,
+    Map<String, String> meta,
+    int fileIndex,
+    int totalFileCount,
+  ) async {
     var name = file.uri.pathSegments.last;
     var size = await file.length();
     var raFile = await file.open();
     return FileSendingState(
-        file, raFile, name, size, meta, fileIndex, totalFileCount);
+      file,
+      raFile,
+      name,
+      size,
+      meta,
+      fileIndex,
+      totalFileCount,
+    );
   }
 }

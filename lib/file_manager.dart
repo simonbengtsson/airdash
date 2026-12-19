@@ -57,8 +57,11 @@ class FileManager {
     );
     await openUri.callOpenDirectory(
       'org.freedesktop.portal.Desktop',
-      DBusUnixFd(ResourceHandle.fromFile(
-          await File('/home/simon/Desktop/names.txt').open())),
+      DBusUnixFd(
+        ResourceHandle.fromFile(
+          await File('/home/simon/Desktop/names.txt').open(),
+        ),
+      ),
       {},
     );
     print('Opened linux file');
@@ -74,8 +77,11 @@ class FileManager {
     }
   }
 
-  Future<void> cleanUsedFiles(Payload? selectedPayload,
-      List<File> receivedFiles, bool isTransferActive) async {
+  Future<void> cleanUsedFiles(
+    Payload? selectedPayload,
+    List<File> receivedFiles,
+    bool isTransferActive,
+  ) async {
     if (pendingClean) return;
     print('FILE_MANAGER: Starting cleaning used files...');
     pendingClean = true;
@@ -152,7 +158,8 @@ class FileManager {
     if (!Platform.isMacOS) throw Exception('Not supported');
 
     logger('MAIN: Will open folder at: $filePath');
-    await communicatorChannel
-        .invokeMethod<void>('openFinder', {'url': filePath});
+    await communicatorChannel.invokeMethod<void>('openFinder', {
+      'url': filePath,
+    });
   }
 }

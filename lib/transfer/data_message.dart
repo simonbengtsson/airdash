@@ -7,7 +7,8 @@ class Message {
 
   Map<String, String> get meta {
     return Map<String, String>.from(
-        header['meta'] as Map? ?? <String, dynamic>{});
+      header['meta'] as Map? ?? <String, dynamic>{},
+    );
   }
 
   int get version {

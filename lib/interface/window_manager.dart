@@ -32,12 +32,16 @@ class AppWindowManager {
 
     if (!enabled) {
       await trayManager.destroy();
-      await windowManager.setTitleBarStyle(TitleBarStyle.normal,
-          windowButtonVisibility: true);
+      await windowManager.setTitleBarStyle(
+        TitleBarStyle.normal,
+        windowButtonVisibility: true,
+      );
       await windowManager.show();
     } else {
-      await windowManager.setTitleBarStyle(TitleBarStyle.hidden,
-          windowButtonVisibility: false);
+      await windowManager.setTitleBarStyle(
+        TitleBarStyle.hidden,
+        windowButtonVisibility: false,
+      );
       await _setupTray();
       await windowManager.hide();
     }
@@ -50,12 +54,7 @@ class AppWindowManager {
       Platform.isWindows ? 'assets/tray_icon.ico' : 'assets/tray_icon.png',
       isTemplate: true,
     );
-    List<MenuItem> items = [
-      MenuItem(
-        key: 'exit_app',
-        label: 'Exit App',
-      ),
-    ];
+    List<MenuItem> items = [MenuItem(key: 'exit_app', label: 'Exit App')];
     await trayManager.setContextMenu(Menu(items: items));
     await trayManager.setToolTip('AirDash');
 

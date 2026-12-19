@@ -52,15 +52,22 @@ class Connector {
 
   Function(int)? onPingResponse;
 
-  Future<void> sendPayload(Device receiver, Payload payload,
-      Function(int, int, int, int) statusCallback) async {
-    logger('SENDER: Start sending to receiver "${receiver.id}" '
-        '(${receiver.platform ?? 'unknown platform'})');
+  Future<void> sendPayload(
+    Device receiver,
+    Payload payload,
+    Function(int, int, int, int) statusCallback,
+  ) async {
+    logger(
+      'SENDER: Start sending to receiver "${receiver.id}" '
+      '(${receiver.platform ?? 'unknown platform'})',
+    );
     var startTime = DateTime.now();
 
     if (Platform.isIOS) {
-      await communicatorChannel
-          .invokeMethod<void>('startFileSending', <String, dynamic>{});
+      await communicatorChannel.invokeMethod<void>(
+        'startFileSending',
+        <String, dynamic>{},
+      );
     }
     logger('SENDER: Started background task');
 
@@ -87,13 +94,22 @@ class Connector {
 
         for (var i = 0; i < payload.files.length; i++) {
           var file = payload.files[i];
-          var messageSender =
-              MessageSender(localDevice, receiver.id, transferId, signaling);
+          var messageSender = MessageSender(
+            localDevice,
+            receiver.id,
+            transferId,
+            signaling,
+          );
           var peer = await createPeer(messageSender);
           await devicePing(messageSender);
 
           sender = await DataSender.create(
-              peer, file, meta, i, payload.files.length);
+            peer,
+            file,
+            meta,
+            i,
+            payload.files.length,
+          );
           await sender.connect();
           logger('SENDER: Connection established');
           await sender.sendFile(statusCallback);
@@ -103,8 +119,12 @@ class Connector {
         await file.writeAsString(payload.httpUrl.toString());
         var meta = {'type': 'url', 'url': payload.httpUrl.toString()};
 
-        var messageSender =
-            MessageSender(localDevice, receiver.id, transferId, signaling);
+        var messageSender = MessageSender(
+          localDevice,
+          receiver.id,
+          transferId,
+          signaling,
+        );
         var peer = await createPeer(messageSender);
         await devicePing(messageSender);
 
@@ -133,8 +153,10 @@ class Connector {
       onPingResponse = null;
       signaling.receivedMessages = <String, dynamic>{};
       if (Platform.isIOS) {
-        await communicatorChannel
-            .invokeMethod<void>('endFileSending', <String, dynamic>{});
+        await communicatorChannel.invokeMethod<void>(
+          'endFileSending',
+          <String, dynamic>{},
+        );
       }
       logger('SENDER: Connector cleaned up');
 
@@ -160,10 +182,11 @@ class Connector {
   Future<Peer> createPeer(MessageSender messageSender) async {
     var config = await getIceServerConfig();
     var peer = await Peer.create(
-        initiator: true,
-        config: config,
-        dataChannelConfig: dcConfig,
-        verbose: true);
+      initiator: true,
+      config: config,
+      dataChannelConfig: dcConfig,
+      verbose: true,
+    );
 
     peer.onSignal = (info) {
       messageSender
@@ -181,15 +204,22 @@ class Connector {
       if (remoteVersion == MessageSender.communicationVersion) {
         completer.complete('done');
       } else {
-        var error = AppException('senderVersionMismatch',
-            'Transfer failed. Update to the latest app version on both the sending and receiving devices.');
+        var error = AppException(
+          'senderVersionMismatch',
+          'Transfer failed. Update to the latest app version on both the sending and receiving devices.',
+        );
         completer.completeError(error);
       }
     };
-    await completer.future.timeout(const Duration(seconds: 5), onTimeout: () {
-      throw AppException('deviceFirebasePingTimeout',
-          'Could not reach the receiving device. Ensure it is connected to the internet and has AirDash open.');
-    });
+    await completer.future.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        throw AppException(
+          'deviceFirebasePingTimeout',
+          'Could not reach the receiving device. Ensure it is connected to the internet and has AirDash open.',
+        );
+      },
+    );
     logger('SENDER: Device ping completed');
   }
 
@@ -202,7 +232,9 @@ class Connector {
     devices.removeWhere((element) => element.id == device.id);
     devices.add(device);
     await prefs.setStringList(
-        'receivers', devices.map((r) => jsonEncode(r.encode())).toList());
+      'receivers',
+      devices.map((r) => jsonEncode(r.encode())).toList(),
+    );
   }
 
   Future<void> googlePing() async {
@@ -212,18 +244,20 @@ class Connector {
           .timeout(const Duration(seconds: 5));
       logger('SENDER: Google ping succeeded');
     } catch (error) {
-      throw AppException('googlePingFailed',
-          'Could not connect to internet. Check your connection and try again.');
+      throw AppException(
+        'googlePingFailed',
+        'Could not connect to internet. Check your connection and try again.',
+      );
     }
   }
 
   Future<void> receiveFile(
-      String localId,
-      String remoteId,
-      String transferId,
-      Map<String, dynamic> offer,
-      Function(Payload? payload, Object? error, String? message)
-          callback) async {
+    String localId,
+    String remoteId,
+    String transferId,
+    Map<String, dynamic> offer,
+    Function(Payload? payload, Object? error, String? message) callback,
+  ) async {
     // Reuse when sending to the same device, which shares the transfer id
     if (_transfer?.transferId != transferId) {
       _transfer = TransferSignaling(transferId);
@@ -257,12 +291,19 @@ class Connector {
     try {
       var config = await getIceServerConfig();
       var peer = await Peer.create(
-          config: config, dataChannelConfig: dcConfig, verbose: true);
+        config: config,
+        dataChannelConfig: dcConfig,
+        verbose: true,
+      );
       if (!Platform.isLinux && !Platform.isWindows) {
         await WakelockPlus.enable();
       }
-      var messageSender =
-          MessageSender(localDevice, remoteId, transferId, signaling);
+      var messageSender = MessageSender(
+        localDevice,
+        remoteId,
+        transferId,
+        signaling,
+      );
       peer.onSignal = (info) {
         messageSender
             .sendMessage(info.type, info.payload as Map<String, dynamic>)
@@ -334,8 +375,9 @@ class Connector {
       logger("STATS: Could not get connection types used");
       return [];
     }
-    var pairs =
-        stats.where((element) => element.type == 'googCandidatePair').toList();
+    var pairs = stats
+        .where((element) => element.type == 'googCandidatePair')
+        .toList();
     var usedPairs = pairs
         .where((it) => int.parse(it.values['bytesSent'] as String) > 0)
         .toList();
@@ -345,8 +387,8 @@ class Connector {
   }
 
   Future<void> observe(
-      Function(Payload? payload, Object? error, String? message)
-          callback) async {
+    Function(Payload? payload, Object? error, String? message) callback,
+  ) async {
     await signaling.observe(localDevice, (message, remoteId) async {
       var json = jsonDecode(message) as Map<String, dynamic>;
       var type = json['type'] as String;
@@ -370,19 +412,25 @@ class Connector {
 
       if (type == 'ping') {
         logger('PING: Received');
-        var messageSender =
-            MessageSender(localDevice, remoteId, transferId, signaling);
+        var messageSender = MessageSender(
+          localDevice,
+          remoteId,
+          transferId,
+          signaling,
+        );
         await messageSender.sendMessage('pingResponse', <String, dynamic>{});
 
         // This is for receiver, sender is handled as an AppException
         if (remoteVersion != localVersion) {
-          callback(null, null,
-              'Transfer failed. Update to the latest app version on both the sending and receiving devices.');
+          callback(
+            null,
+            null,
+            'Transfer failed. Update to the latest app version on both the sending and receiving devices.',
+          );
           ErrorLogger.logSimpleError(
-              'receiverVersionMismatch', <String, dynamic>{
-            'local': localVersion,
-            'remote': remoteVersion
-          });
+            'receiverVersionMismatch',
+            <String, dynamic>{'local': localVersion, 'remote': remoteVersion},
+          );
         }
         return;
       }
@@ -391,10 +439,16 @@ class Connector {
         // The || activeTransferId == transferId is tmp to support sender and receiver same device
         if (activeTransferId == null || activeTransferId == transferId) {
           await receiveFile(
-              localDevice.id, remoteId, transferId, payload, callback);
+            localDevice.id,
+            remoteId,
+            transferId,
+            payload,
+            callback,
+          );
         } else {
           logger(
-              "Transfer already in progress $activeTransferId. Attempted $transferId");
+            "Transfer already in progress $activeTransferId. Attempted $transferId",
+          );
         }
       } else {
         var transfer = _transfer;
@@ -408,12 +462,14 @@ class Connector {
           ].contains(type)) {
             await transfer.handle(SignalingInfo(type, payload));
           } else {
-            ErrorLogger.logSimpleError(
-                'invalidMessageType', <String, dynamic>{'type': type});
+            ErrorLogger.logSimpleError('invalidMessageType', <String, dynamic>{
+              'type': type,
+            });
           }
         } else {
           logger(
-              "Message '$type' with incorrect transfer id ignored $transferId != $activeTransferId");
+            "Message '$type' with incorrect transfer id ignored $transferId != $activeTransferId",
+          );
         }
       }
     });
@@ -432,8 +488,10 @@ class Connector {
   }
 
   void startPing() {
-    Timer.periodic(const Duration(seconds: 60),
-        (timer) => sendPing(signaling, localDevice));
+    Timer.periodic(
+      const Duration(seconds: 60),
+      (timer) => sendPing(signaling, localDevice),
+    );
     sendPing(signaling, localDevice);
   }
 

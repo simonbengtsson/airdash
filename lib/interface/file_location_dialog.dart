@@ -15,7 +15,9 @@ void openFileLocationDialog(BuildContext context, ValueStore valueStore) async {
     showDialog<void>(
       context: context,
       builder: (_) => FileLocationDialog(
-          fileLocationPath: fileLocationPath?.path, valueStore: valueStore),
+        fileLocationPath: fileLocationPath?.path,
+        valueStore: valueStore,
+      ),
     );
   }
 }
@@ -24,8 +26,11 @@ class FileLocationDialog extends StatefulWidget {
   final ValueStore valueStore;
   final String? fileLocationPath;
 
-  const FileLocationDialog(
-      {super.key, required this.fileLocationPath, required this.valueStore});
+  const FileLocationDialog({
+    super.key,
+    required this.fileLocationPath,
+    required this.valueStore,
+  });
 
   @override
   State<FileLocationDialog> createState() => _FileLocationDialogState();
@@ -54,7 +59,8 @@ class _FileLocationDialogState extends State<FileLocationDialog> {
                 IconButton(
                   onPressed: () async {
                     var directoryPath = await getDirectoryPath(
-                        initialDirectory: widget.fileLocationPath);
+                      initialDirectory: widget.fileLocationPath,
+                    );
                     if (directoryPath != null) {
                       await widget.valueStore.setFileLocation(directoryPath);
                       print('Selected $directoryPath');
@@ -70,7 +76,8 @@ class _FileLocationDialogState extends State<FileLocationDialog> {
           ),
           const SizedBox(height: 20),
           const Flexible(
-              child: Text('The folder which received files will be stored')),
+            child: Text('The folder which received files will be stored'),
+          ),
         ],
       ),
       actions: [

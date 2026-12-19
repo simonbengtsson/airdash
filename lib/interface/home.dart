@@ -64,8 +64,9 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   // can take a while for large videos
   var isPreparingFile = false;
 
-  static const communicatorChannel =
-      MethodChannel('io.flown.airdash/communicator');
+  static const communicatorChannel = MethodChannel(
+    'io.flown.airdash/communicator',
+  );
 
   @override
   void initState() {
@@ -92,8 +93,9 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     return DropTarget(
       onDragDone: (detail) async {
         logger('DROP: Files dropped ${detail.files.length}');
-        var payload =
-            FilePayload(detail.files.map((it) => File(it.path)).toList());
+        var payload = FilePayload(
+          detail.files.map((it) => File(it.path)).toList(),
+        );
         await setPayload(payload, 'dropped');
       },
       onDragEntered: (detail) {
@@ -170,8 +172,12 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     var deviceName = await valueStore.getDeviceName();
 
     var user = UserState(prefs).getCurrentUser();
-    var localDevice =
-        Device(deviceId, deviceName, Platform.operatingSystem, user?.id);
+    var localDevice = Device(
+      deviceId,
+      deviceName,
+      Platform.operatingSystem,
+      user?.id,
+    );
     setState(() {
       currentDevice = localDevice;
     });
@@ -244,7 +250,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
 
     //startBluetooth();
   }
-/*
+  /*
   BeaconBroadcast beaconBroadcast = BeaconBroadcast();
   startBluetooth() {
     beaconBroadcast
@@ -258,8 +264,10 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> updateAutoStartStatus() async {
     if (Platform.isMacOS) {
       try {
-        isAutoStartEnabled = await communicatorChannel
-                .invokeMethod<bool>("getAutoStartStatus") ??
+        isAutoStartEnabled =
+            await communicatorChannel.invokeMethod<bool>(
+              "getAutoStartStatus",
+            ) ??
             false;
       } catch (error) {
         print('Failed registering for auto start');
@@ -276,8 +284,9 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         textColor: Colors.white,
         label: 'Report Issue',
         onPressed: () async {
-          var url =
-              Uri.parse('https://github.com/simonbengtsson/airdash/issues');
+          var url = Uri.parse(
+            'https://github.com/simonbengtsson/airdash/issues',
+          );
           await launchUrl(url);
         },
       ),
@@ -424,8 +433,12 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       String? lastProgressStr;
       int lastDone = 0;
       var lastTime = DateTime.now();
-      await connector!.sendPayload(receiver, payload,
-          (done, total, fileIndex, totalFiles) {
+      await connector!.sendPayload(receiver, payload, (
+        done,
+        total,
+        fileIndex,
+        totalFiles,
+      ) {
         var progress = done / total;
         var progressStr = (progress * 100).toStringAsFixed(fractionDigits);
         var speedStr = '';
@@ -433,8 +446,9 @@ class HomeScreenState extends ConsumerState<HomeScreen>
           var diff = DateTime.now().difference(lastTime);
           var diffBytes = done - lastDone;
           speedStr = ' (${formatDataSpeed(diffBytes, diff)})';
-          var fileIndexStr =
-              totalFiles > 1 ? ' ${fileIndex + 1}/$totalFiles' : '';
+          var fileIndexStr = totalFiles > 1
+              ? ' ${fileIndex + 1}/$totalFiles'
+              : '';
           setState(() {
             sendingStatus = 'Sending $progressStr%$fileIndexStr$speedStr';
           });
@@ -480,31 +494,38 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> openPairingDialog(Device device, BuildContext context) async {
     AnalyticsEvent.pairingDialogShown.log();
     return showDialog(
-        context: context,
-        builder: (context) {
-          return PairingDialog(
-              localDevice: device,
-              onPair: (receiver) async {
-                setState(() {
-                  devices.removeWhere((it) => it.id == receiver.id);
-                  devices.add(receiver);
-                  ref.read(selectedDeviceProvider.notifier).setDevice(receiver);
-                });
-                AnalyticsEvent.pairingCompleted.log(<String, String>{
-                  'Device ID': receiver.id,
-                  'Device Name': receiver.name,
-                  'Device OS': receiver.platform ?? '',
-                  'User ID': receiver.userId ?? '',
-                });
-                await valueStore.persistState(
-                    connector, currentDevice!, devices, ref);
-              });
-        });
+      context: context,
+      builder: (context) {
+        return PairingDialog(
+          localDevice: device,
+          onPair: (receiver) async {
+            setState(() {
+              devices.removeWhere((it) => it.id == receiver.id);
+              devices.add(receiver);
+              ref.read(selectedDeviceProvider.notifier).setDevice(receiver);
+            });
+            AnalyticsEvent.pairingCompleted.log(<String, String>{
+              'Device ID': receiver.id,
+              'Device Name': receiver.name,
+              'Device OS': receiver.platform ?? '',
+              'User ID': receiver.userId ?? '',
+            });
+            await valueStore.persistState(
+              connector,
+              currentDevice!,
+              devices,
+              ref,
+            );
+          },
+        );
+      },
+    );
   }
 
   Widget renderSendButton() {
     Device? selectedDevice = ref.watch(selectedDeviceProvider);
-    var disabled = selectedPayload == null ||
+    var disabled =
+        selectedPayload == null ||
         selectedDevice == null ||
         sendingStatus != null ||
         isPreparingFile;
@@ -514,9 +535,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
           : () {
               sendPayload(selectedDevice, selectedPayload!);
             },
-      child: Text(
-        sendingStatus ?? "Send",
-      ),
+      child: Text(sendingStatus ?? "Send"),
     );
   }
 
@@ -526,18 +545,26 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: logs.map((log) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 90,
-              child: Text(log.time.toString().substring(10, 23),
-                  style: const TextStyle(fontSize: 12)),
-            ),
-            SelectableText(log.message,
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 90,
+                child: Text(
+                  log.time.toString().substring(10, 23),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              SelectableText(
+                log.message,
                 style: const TextStyle(
-                    fontSize: 12,
-                    fontFamily: 'Courier',
-                    color: Color(0xff555555))),
-          ]);
+                  fontSize: 12,
+                  fontFamily: 'Courier',
+                  color: Color(0xff555555),
+                ),
+              ),
+            ],
+          );
         }).toList(),
       ),
     );
@@ -545,31 +572,32 @@ class HomeScreenState extends ConsumerState<HomeScreen>
 
   void openPhotoAndFileBottomSheet() {
     showModalBottomSheet<void>(
-        context: context,
-        builder: (context) {
-          return SafeArea(
-            child: Wrap(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.photo),
-                  title: const Text('Media'),
-                  onTap: () async {
-                    Navigator.of(context).pop();
-                    openFilePicker(FileType.media);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.description),
-                  title: const Text('Files'),
-                  onTap: () async {
-                    Navigator.of(context).pop();
-                    openFilePicker(FileType.any);
-                  },
-                ),
-              ],
-            ),
-          );
-        });
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo),
+                title: const Text('Media'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  openFilePicker(FileType.media);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.description),
+                title: const Text('Files'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  openFilePicker(FileType.any);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> openFilePicker(FileType type) async {
@@ -656,22 +684,30 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         // Encode path to support filenames with spaces
         var paths = files.map((it) => Uri.encodeFull(it.path)).toList();
         logger('MAIN: Will open: ${paths.first}');
-        await communicatorChannel
-            .invokeMethod<void>('openFile', {'urls': paths});
+        await communicatorChannel.invokeMethod<void>('openFile', {
+          'urls': paths,
+        });
       } else if (Platform.isAndroid) {
         if (files.length == 1) {
           var firstFile = files.first;
           var launchUrl = firstFile.path;
           logger('MAIN: Will open: $launchUrl');
           try {
-            await communicatorChannel
-                .invokeMethod<void>('openFile', {'url': launchUrl});
+            await communicatorChannel.invokeMethod<void>('openFile', {
+              'url': launchUrl,
+            });
           } catch (error, stack) {
             ErrorLogger.logStackError(
-                'noInstalledAppCouldOpenFile', error, stack);
+              'noInstalledAppCouldOpenFile',
+              error,
+              stack,
+            );
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text("No installed app could open this file")));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("No installed app could open this file"),
+                ),
+              );
             }
           }
         } else {
@@ -683,7 +719,8 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       } else {
         if (Platform.isLinux) {
           showToast(
-              "Could not open file. See received files in your Downloads folder");
+            "Could not open file. See received files in your Downloads folder",
+          );
         }
         if (files.length > 1) {
           var firstFile = files.first;
@@ -700,10 +737,11 @@ class HomeScreenState extends ConsumerState<HomeScreen>
             }
           } catch (error, stack) {
             ErrorLogger.logError(
-                LogError('launchFileUrlError', error, stack, <String, String>{
-              'encodedPath': encodedPath,
-              'rawPath': firstFile.path,
-            }));
+              LogError('launchFileUrlError', error, stack, <String, String>{
+                'encodedPath': encodedPath,
+                'rawPath': firstFile.path,
+              }),
+            );
             await fileManager.openFolder(firstFile.path);
           }
         }
@@ -714,19 +752,23 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         ...props,
       });
     } catch (error, stack) {
-      ErrorLogger.logError(SevereLogError(
-          'openFileAndFolderError', error, stack, <String, dynamic>{
-        'path': files.tryGet(0)?.path ?? 'none',
-        'count': files.length,
-      }));
+      ErrorLogger.logError(
+        SevereLogError(
+          'openFileAndFolderError',
+          error,
+          stack,
+          <String, dynamic>{
+            'path': files.tryGet(0)?.path ?? 'none',
+            'count': files.length,
+          },
+        ),
+      );
       showToast('Could not open file');
     }
   }
 
   void showToast(String message) {
-    var bar = SnackBar(
-      content: Text(message),
-    );
+    var bar = SnackBar(content: Text(message));
     ScaffoldMessenger.of(context).showSnackBar(bar);
   }
 
@@ -757,10 +799,14 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                         receivingStatus = null;
                       });
                       fileManager.cleanUsedFiles(
-                          selectedPayload, receivedFiles, transferActive);
+                        selectedPayload,
+                        receivedFiles,
+                        transferActive,
+                      );
                       if (Platform.isMacOS) {
-                        await communicatorChannel
-                            .invokeMethod<void>('endFileLocationAccess');
+                        await communicatorChannel.invokeMethod<void>(
+                          'endFileLocationAccess',
+                        );
                       }
                     },
                   ),
@@ -777,20 +823,27 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                     await fileManager.openFolder(files.first.path);
                     if (Platform.isLinux) {
                       showToast(
-                          "Could not open file. See received files in your Downloads folder");
+                        "Could not open file. See received files in your Downloads folder",
+                      );
                     }
                   } else {
                     await openShareSheet(files, context);
                   }
                 },
-                icon: Icon(isDesktop()
-                    ? Icons.folder_open
-                    : (Platform.isIOS ? Icons.ios_share : Icons.share)),
+                icon: Icon(
+                  isDesktop()
+                      ? Icons.folder_open
+                      : (Platform.isIOS ? Icons.ios_share : Icons.share),
+                ),
               ),
-              leading: Image.file(files.first, height: 40, fit: BoxFit.contain,
-                  errorBuilder: (ctx, err, stack) {
-                return const Icon(Icons.file_copy_outlined);
-              }),
+              leading: Image.file(
+                files.first,
+                height: 40,
+                fit: BoxFit.contain,
+                errorBuilder: (ctx, err, stack) {
+                  return const Icon(Icons.file_copy_outlined);
+                },
+              ),
               title: files.length > 1
                   ? Text('${files.length} Received')
                   : Text(getFilename(files.first)),
@@ -818,30 +871,36 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding:
-              const EdgeInsets.only(left: 16, right: 16, bottom: 8, top: 8),
+          padding: const EdgeInsets.only(
+            left: 16,
+            right: 16,
+            bottom: 8,
+            top: 8,
+          ),
           child: Row(
             children: [
               TextButton(
-                  onPressed: disabledKeys['selectFileButton'] != null
-                      ? null
-                      : () async {
-                          setState(
-                              () => disabledKeys['selectFileButton'] = true);
-                          selectFile();
-                          await Future<void>.delayed(
-                              Duration(milliseconds: isDesktop() ? 2000 : 500));
-                          setState(
-                              () => disabledKeys.remove('selectFileButton'));
-                        },
-                  child: const Row(
-                    children: [
-                      Icon(Icons.add),
-                      SizedBox(width: 10),
-                      Text('Select File',
-                          style: TextStyle(overflow: TextOverflow.ellipsis)),
-                    ],
-                  )),
+                onPressed: disabledKeys['selectFileButton'] != null
+                    ? null
+                    : () async {
+                        setState(() => disabledKeys['selectFileButton'] = true);
+                        selectFile();
+                        await Future<void>.delayed(
+                          Duration(milliseconds: isDesktop() ? 2000 : 500),
+                        );
+                        setState(() => disabledKeys.remove('selectFileButton'));
+                      },
+                child: const Row(
+                  children: [
+                    Icon(Icons.add),
+                    SizedBox(width: 10),
+                    Text(
+                      'Select File',
+                      style: TextStyle(overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -861,7 +920,8 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         ),
         title: Text('Preparing file...'),
       );
-    } else if (payload == null || payload is FilePayload && payload.files.isEmpty) {
+    } else if (payload == null ||
+        payload is FilePayload && payload.files.isEmpty) {
       content = buildSelectFileButton();
     } else if (payload is UrlPayload) {
       content = buildSelectedUrlTile(payload.httpUrl);
@@ -922,10 +982,14 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Widget buildSelectedFileTile(List<File> files) {
     var file = files.first;
     return ListTile(
-      leading: Image.file(file, height: 40, fit: BoxFit.contain,
-          errorBuilder: (ctx, err, stack) {
-        return const Icon(Icons.file_copy_outlined);
-      }),
+      leading: Image.file(
+        file,
+        height: 40,
+        fit: BoxFit.contain,
+        errorBuilder: (ctx, err, stack) {
+          return const Icon(Icons.file_copy_outlined);
+        },
+      ),
       title: Text(getFilename(file)),
       trailing: IconButton(
         icon: const Icon(Icons.close),
@@ -941,10 +1005,12 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> openShareSheet(List<File> files, BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
     if (box != null) {
-      await SharePlus.instance.share(ShareParams(
-        files: files.map((it) => XFile(it.path)).toList(),
-        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-      ));
+      await SharePlus.instance.share(
+        ShareParams(
+          files: files.map((it) => XFile(it.path)).toList(),
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
     }
     var props = await fileProperties(files);
     AnalyticsEvent.fileActionTaken.log(<String, dynamic>{
@@ -964,11 +1030,14 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         return const Scaffold(
           backgroundColor: Colors.transparent,
           body: Center(
-            child: Text('Drop File Here',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                    color: Colors.grey)),
+            child: Text(
+              'Drop File Here',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                color: Colors.grey,
+              ),
+            ),
           ),
         );
       },
@@ -1012,26 +1081,29 @@ class HomeScreenState extends ConsumerState<HomeScreen>
           return ListTile(
             onLongPress: () {
               showDialog<void>(
-                  context: context,
-                  builder: (ctx) {
-                    return AlertDialog(
-                      title: const Text('Remove Device'),
-                      content: const Text('Do you want to remove this device?'),
-                      actions: [
-                        TextButton(
-                            onPressed: () async {
-                              Navigator.of(ctx).pop();
-                            },
-                            child: const Text('Cancel')),
-                        TextButton(
-                            onPressed: () async {
-                              Navigator.of(ctx).pop();
-                              deleteDevice(it);
-                            },
-                            child: const Text('Remove')),
-                      ],
-                    );
-                  });
+                context: context,
+                builder: (ctx) {
+                  return AlertDialog(
+                    title: const Text('Remove Device'),
+                    content: const Text('Do you want to remove this device?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () async {
+                          Navigator.of(ctx).pop();
+                        },
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          Navigator.of(ctx).pop();
+                          deleteDevice(it);
+                        },
+                        child: const Text('Remove'),
+                      ),
+                    ],
+                  );
+                },
+              );
             },
             onTap: () async {
               ref.read(selectedDeviceProvider.notifier).setDevice(it);
@@ -1039,44 +1111,55 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                 ...remoteDeviceProperties(it),
               });
               await valueStore.persistState(
-                  connector, currentDevice!, devices, ref);
+                connector,
+                currentDevice!,
+                devices,
+                ref,
+              );
             },
             selected: selected,
             trailing: selected ? const Icon(Icons.check) : null,
             leading: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(it.icon),
-              ],
+              children: [Icon(it.icon)],
             ),
             title: Text(it.name),
             subtitle: Text(it.displayId),
           );
         }),
         Padding(
-          padding:
-              const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 8),
+          padding: const EdgeInsets.only(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            top: 8,
+          ),
           child: Row(
             children: [
               TextButton(
-                  onPressed: currentDevice == null ||
-                          disabledKeys['pairNewDevice'] != null
-                      ? null
-                      : () async {
-                          setState(() => disabledKeys['pairNewDevice'] = true);
-                          openPairingDialog(currentDevice!, context);
-                          await Future<void>.delayed(
-                              const Duration(milliseconds: 200));
-                          setState(() => disabledKeys.remove('pairNewDevice'));
-                        },
-                  child: const Row(
-                    children: [
-                      Icon(Icons.add),
-                      SizedBox(width: 10),
-                      Text('Pair New Device',
-                          style: TextStyle(overflow: TextOverflow.ellipsis)),
-                    ],
-                  )),
+                onPressed:
+                    currentDevice == null ||
+                        disabledKeys['pairNewDevice'] != null
+                    ? null
+                    : () async {
+                        setState(() => disabledKeys['pairNewDevice'] = true);
+                        openPairingDialog(currentDevice!, context);
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 200),
+                        );
+                        setState(() => disabledKeys.remove('pairNewDevice'));
+                      },
+                child: const Row(
+                  children: [
+                    Icon(Icons.add),
+                    SizedBox(width: 10),
+                    Text(
+                      'Pair New Device',
+                      style: TextStyle(overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -1097,15 +1180,15 @@ class HomeScreenState extends ConsumerState<HomeScreen>
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 16.0, top: 16),
-              child: Text('THIS DEVICE ${kDebugMode ? ' (DEV)' : ''}',
-                  style: Theme.of(context).textTheme.bodySmall),
+              child: Text(
+                'THIS DEVICE ${kDebugMode ? ' (DEV)' : ''}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
             ListTile(
               leading: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(device.icon),
-                ],
+                children: [Icon(device.icon)],
               ),
               title: Text('${device.name}${kDebugMode ? '' : ''}'),
               subtitle: Text(device.displayId),
@@ -1130,16 +1213,21 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                       var downloadsDir = await valueStore.getFileLocation();
                       await fileManager.openFolder(downloadsDir!.path);
                       if (Platform.isMacOS) {
-                        await communicatorChannel
-                            .invokeMethod<void>('endFileLocationAccess');
+                        await communicatorChannel.invokeMethod<void>(
+                          'endFileLocationAccess',
+                        );
                       }
                     } catch (error, stack) {
                       ErrorLogger.logStackError(
-                          'couldNotOpenDownloads', error, stack);
+                        'couldNotOpenDownloads',
+                        error,
+                        stack,
+                      );
                     }
                     if (Platform.isLinux) {
                       showToast(
-                          "Could not open file. See received files in your Downloads folder");
+                        "Could not open file. See received files in your Downloads folder",
+                      );
                     }
                   } else if (item == 'changeFileLocation') {
                     openFileLocationDialog(context, valueStore);
@@ -1148,15 +1236,18 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                     await AppWindowManager().setupWindow();
                   } else if (item == 'toggleAutoStart') {
                     try {
-                      await communicatorChannel
-                          .invokeMethod<bool>('toggleAutoStart');
+                      await communicatorChannel.invokeMethod<bool>(
+                        'toggleAutoStart',
+                      );
                       await updateAutoStartStatus();
                       setState(() {});
                       print("Toggled auto start status");
                     } catch (error, stack) {
                       print('Could not toggle auto start');
-                      var details =
-                          FlutterErrorDetails(exception: error, stack: stack);
+                      var details = FlutterErrorDetails(
+                        exception: error,
+                        stack: stack,
+                      );
                       FlutterError.presentError(details);
                     }
                   } else {
@@ -1187,7 +1278,8 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                     PopupMenuItem<String>(
                       value: 'toggleAutoStart',
                       child: Text(
-                          '${isAutoStartEnabled ? 'Disable' : 'Enable'} Auto Start'),
+                        '${isAutoStartEnabled ? 'Disable' : 'Enable'} Auto Start',
+                      ),
                     ),
                   const PopupMenuItem<String>(
                     value: 'licenses',
@@ -1206,28 +1298,29 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-          content: TextFormField(
-            decoration: const InputDecoration(
-              suffixIcon: Icon(Icons.add),
-              label: Text('This Device Name'),
-            ),
-            initialValue: currentDevice.name,
-            onChanged: (text) async {
-              var newDevice = currentDevice.withName(text);
-              setState(() {
-                this.currentDevice = newDevice;
-              });
-              await valueStore.persistState(connector, newDevice, devices, ref);
+        content: TextFormField(
+          decoration: const InputDecoration(
+            suffixIcon: Icon(Icons.add),
+            label: Text('This Device Name'),
+          ),
+          initialValue: currentDevice.name,
+          onChanged: (text) async {
+            var newDevice = currentDevice.withName(text);
+            setState(() {
+              this.currentDevice = newDevice;
+            });
+            await valueStore.persistState(connector, newDevice, devices, ref);
+          },
+        ),
+        actions: [
+          TextButton(
+            child: const Text('Done'),
+            onPressed: () {
+              Navigator.pop(context);
             },
           ),
-          actions: [
-            TextButton(
-              child: const Text('Done'),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-          ]),
+        ],
+      ),
     );
   }
 
