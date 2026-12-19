@@ -14,32 +14,34 @@ import QuickLook
     var methodChannel: FlutterMethodChannel!
     var backgroundTaskIdentifier: UIBackgroundTaskIdentifier? = nil
     
-    override func application(
-        _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
-    ) -> Bool {
-        window = UIWindow()
-        window!.rootViewController = FlutterViewController()
-        window!.makeKeyAndVisible()
-        
-        GeneratedPluginRegistrant.register(with: self)
-        
-        let rootViewController = window!.rootViewController as! FlutterViewController
-        let messenger = rootViewController as! FlutterBinaryMessenger
+    private var sceneWindow: UIWindow? {
+        return (UIApplication.shared.connectedScenes.first?.delegate as? SceneDelegate)?.window
+    }
+
+    // Called by SceneDelegate once the FlutterViewController has been created.
+    func setUpFlutter(_ flutterViewController: FlutterViewController) {
+        GeneratedPluginRegistrant.register(with: flutterViewController.engine)
+
+        let messenger = flutterViewController.binaryMessenger
         methodChannel = FlutterMethodChannel(name: "io.flown.airdash/communicator", binaryMessenger: messenger)
         eventChannel = FlutterEventChannel(name: "io.flown.airdash/event_communicator", binaryMessenger: messenger)
         eventChannel.setStreamHandler(self)
-        
-        methodChannel.setMethodCallHandler { call, result in
+
+        methodChannel.setMethodCallHandler { [weak self] call, result in
+            guard let self = self else { return }
             if call.method == "startFileSending" {
                 self.backgroundTaskIdentifier = UIApplication.shared.beginBackgroundTask()
                 result(true)
             } else if call.method == "endFileSending" {
-                UIApplication.shared.endBackgroundTask(self.backgroundTaskIdentifier!)
+                if let identifier = self.backgroundTaskIdentifier {
+                    UIApplication.shared.endBackgroundTask(identifier)
+                    self.backgroundTaskIdentifier = nil
+                }
                 result(true)
             } else if call.method == "openFile" {
-                if let args = call.arguments as? [String: Any], let urls = args["urls"] as? [String] {
-                    self.openRawUrls(urls, self.window!.rootViewController!, result)
+                if let args = call.arguments as? [String: Any], let urls = args["urls"] as? [String],
+                   let rootViewController = self.sceneWindow?.rootViewController {
+                    self.openRawUrls(urls, rootViewController, result)
                 } else {
                     result(FlutterError(code: "BAD_ARGS", message: "Wrong argument type", details: nil))
                 }
@@ -47,30 +49,18 @@ import QuickLook
                 result(FlutterMethodNotImplemented)
             }
         }
-        
-        if let launchOptions = launchOptions {
-            if let url = launchOptions[UIApplication.LaunchOptionsKey.url] as? URL {
-                if hasMatchingSchemePrefix(url) {
-                    handleUrls()
-                }
-                return true
-            } else if let activityDictionary = launchOptions[UIApplication.LaunchOptionsKey.userActivityDictionary] as? [AnyHashable: Any] {
-                for key in activityDictionary.keys {
-                    if let userActivity = activityDictionary[key] as? NSUserActivity {
-                        if let url = userActivity.webpageURL {
-                            if hasMatchingSchemePrefix(url) {
-                                handleUrls()
-                            }
-                            return true
-                        }
-                    }
-                }
-            }
-        }
-        
-        return super.application(application, didFinishLaunchingWithOptions: launchOptions)
     }
-    
+
+    // Returns true if the url was a share extension url and was handled.
+    @discardableResult
+    func handleIncomingUrl(_ url: URL) -> Bool {
+        if hasMatchingSchemePrefix(url) {
+            handleUrls()
+            return true
+        }
+        return false
+    }
+
     private func openRawUrls(_ rawUrls: [String], _ vc: UIViewController, _ result: @escaping FlutterResult) {
         var urls = [URL]()
         for rawUrl in rawUrls {
@@ -85,23 +75,6 @@ import QuickLook
         let quickLookVC = QuickLookViewController(urls)
         vc.present(quickLookVC, animated: true)
         result(true)
-    }
-    
-    override func applicationDidEnterBackground(_ application: UIApplication) {
-        print("Entered background \(UIApplication.shared.backgroundTimeRemaining)")
-        Timer.scheduledTimer(withTimeInterval: UIApplication.shared.backgroundTimeRemaining - 5, repeats: false) { timer in
-            print("Background update \(UIApplication.shared.backgroundTimeRemaining)")
-        }
-        return super.applicationDidEnterBackground(application)
-    }
-    
-    override func application(_ application: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey : Any] = [:]) -> Bool {
-        if hasMatchingSchemePrefix(url) {
-            handleUrls()
-            return true
-        }
-        
-        return false
     }
 }
 
@@ -192,5 +165,81 @@ class QuickLookViewController: UIViewController, QLPreviewControllerDataSource {
     func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
         let url = self.urlsOfResources[index]
         return url as QLPreviewItem
+    }
+}
+
+class SceneDelegate: UIResponder, UIWindowSceneDelegate, FlutterSceneLifeCycleProvider {
+
+    var window: UIWindow?
+    let sceneLifeCycleDelegate = FlutterPluginSceneLifeCycleDelegate()
+
+    private var appDelegate: AppDelegate {
+        return UIApplication.shared.delegate as! AppDelegate
+    }
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+
+        let flutterViewController = FlutterViewController()
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = flutterViewController
+        self.window = window
+        window.makeKeyAndVisible()
+
+        appDelegate.setUpFlutter(flutterViewController)
+        sceneLifeCycleDelegate.scene(scene, willConnectTo: session, options: connectionOptions)
+
+        for context in connectionOptions.urlContexts {
+            appDelegate.handleIncomingUrl(context.url)
+        }
+        for userActivity in connectionOptions.userActivities {
+            if let url = userActivity.webpageURL {
+                appDelegate.handleIncomingUrl(url)
+            }
+        }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        var unhandled = Set<UIOpenURLContext>()
+        for context in URLContexts {
+            if !appDelegate.handleIncomingUrl(context.url) {
+                unhandled.insert(context)
+            }
+        }
+        if !unhandled.isEmpty {
+            sceneLifeCycleDelegate.scene(scene, openURLContexts: unhandled)
+        }
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        if let url = userActivity.webpageURL, appDelegate.handleIncomingUrl(url) {
+            return
+        }
+        sceneLifeCycleDelegate.scene(scene, continue: userActivity)
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        sceneLifeCycleDelegate.sceneDidDisconnect(scene)
+    }
+
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        sceneLifeCycleDelegate.sceneWillEnterForeground(scene)
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        sceneLifeCycleDelegate.sceneDidBecomeActive(scene)
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        sceneLifeCycleDelegate.sceneWillResignActive(scene)
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        print("Entered background \(UIApplication.shared.backgroundTimeRemaining)")
+        sceneLifeCycleDelegate.sceneDidEnterBackground(scene)
+    }
+
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        sceneLifeCycleDelegate.windowScene(windowScene, performActionFor: shortcutItem, completionHandler: completionHandler)
     }
 }
