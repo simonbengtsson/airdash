@@ -85,7 +85,7 @@ class Signaling {
             } else {
               callbackErrorState!.lastErrorAt = DateTime.now();
               callbackErrorState!.callbackErrors.add(error);
-              print('SIGNALING: Added new callback error to error state');
+              logger('SIGNALING: Added new callback error to error state');
             }
 
             // Delay to not cause infinite quick restarts in case of

@@ -45,8 +45,6 @@ class AppWindowManager {
       await _setupTray();
       await windowManager.hide();
     }
-
-    print('Window shown');
   }
 
   Future<void> _setupTray() async {

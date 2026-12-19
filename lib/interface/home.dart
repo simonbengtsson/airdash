@@ -270,8 +270,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
             ) ??
             false;
       } catch (error) {
-        print('Failed registering for auto start');
-        print(error);
+        logger('HOME: Could not get auto start status "$error"');
       }
     }
   }
@@ -308,7 +307,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void onWindowFocus() {
     //selectPasteboard();
-    print('Window was focused...');
   }
 
   @override
@@ -324,7 +322,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void onWindowClose() {
     if (!valueStore.isTrayModeEnabled()) {
-      exit(1);
+      exit(0);
     }
   }
 
@@ -335,19 +333,15 @@ class HomeScreenState extends ConsumerState<HomeScreen>
     } else {
       await windowManager.show();
     }
-    print('tray icon mouse down');
   }
 
   @override
   void onTrayIconRightMouseDown() async {
-    print('tray icon right mouse down');
     await trayManager.popUpContextMenu();
   }
 
   @override
-  void onTrayIconRightMouseUp() {
-    print('tray icon right mouse up');
-  }
+  void onTrayIconRightMouseUp() {}
 
   @override
   void onTrayMenuItemClick(MenuItem menuItem) async {
@@ -356,7 +350,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       logger('TRAY: Should focus/open window');
       await windowManager.show();
     } else if (menuItem.key == 'exit_app') {
-      exit(1);
+      exit(0);
     }
   }
 
@@ -369,7 +363,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
       if (payload is FilePayload) {
         logger('HOME: Payload intent ${payload.files.length}');
       } else if (payload is UrlPayload) {
-        print('HOME: Url intent, ${payload.httpUrl.toString()}');
+        logger('HOME: Url intent, ${payload.httpUrl.toString()}');
       }
       await setPayload(payload, 'intent');
     });
@@ -394,13 +388,13 @@ class HomeScreenState extends ConsumerState<HomeScreen>
         setState(() {
           selectedPayload = FilePayload(files);
         });
-        print('Selected pasteboard files $filePaths');
+        logger('HOME: Selected pasteboard files $filePaths');
       } else if (isUrl) {
         var url = Uri.parse(text);
         setState(() {
           selectedPayload = UrlPayload(url);
         });
-        print('Selected url payload ${url.path}');
+        logger('HOME: Selected url payload ${url.path}');
       }
     } catch (error, stack) {
       // Plugin currently not supported on android
@@ -1168,9 +1162,6 @@ class HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Widget buildOwnDeviceView(Device device) {
-    print(Theme.of(context).brightness);
-    print(MediaQuery.platformBrightnessOf(context));
-
     return Material(
       elevation: 2,
       child: SafeArea(
@@ -1241,9 +1232,9 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                       );
                       await updateAutoStartStatus();
                       setState(() {});
-                      print("Toggled auto start status");
+                      logger('HOME: Toggled auto start status');
                     } catch (error, stack) {
-                      print('Could not toggle auto start');
+                      logger('HOME: Could not toggle auto start "$error"');
                       var details = FlutterErrorDetails(
                         exception: error,
                         stack: stack,
@@ -1251,7 +1242,7 @@ class HomeScreenState extends ConsumerState<HomeScreen>
                       FlutterError.presentError(details);
                     }
                   } else {
-                    print('Invalid item selected');
+                    logger('HOME: Invalid menu item selected');
                   }
                 },
                 itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[

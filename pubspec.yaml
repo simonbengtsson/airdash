@@ -33,7 +33,6 @@ dependencies:
   sentry_flutter: ^10.9.0
   simple_peer: ^1.1.1
   flutter_riverpod: ^3.5.0
-  dbus: ^0.8.1
   pasteboard: ^0.6.2
   file_selector: ^1.0.3
   in_app_review: ^2.0.9

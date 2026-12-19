@@ -59,7 +59,7 @@ class IntentReceiver {
       intentTextStreamSubscription = ReceiveSharingIntent.instance
           .getMediaStream()
           .listen((content) async {
-            print('INTENT: Received text $content');
+            logger('INTENT: Received text $content');
             //handleText(text, callback);
           });
       intentDataStreamSubscription = ReceiveSharingIntent.instance

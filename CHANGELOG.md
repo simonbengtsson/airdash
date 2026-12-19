@@ -1,5 +1,19 @@
 # Changelog
 
+### v3.0.0 (unreleased)
+
+- [new] Dark mode
+- [fix] Sharing several files at once from other apps on iOS could crash the app
+- [fix] Files shared from other apps on Android were ignored
+- [fix] Transfers could fail when connection messages arrived out of order or before the connection was ready
+- [fix] Picking large files on Android no longer crashes the app
+- [fix] Selected or received files could be deleted while still in use
+- [fix] More reliable transfers to and from Windows by capping the message size
+- [improvement] Clearer error messages when the connection is lost or there is no internet connection
+- [improvement] Clear message when pairing times out
+- [internal] Upgrade Flutter and libraries, and move to the material_ui package
+- [internal] Move backend functions to Node.js 26 and Cloud Functions 2nd gen
+
 ### v2.0.159 2 Sept 2024
 
 - Update libraries and Android target version

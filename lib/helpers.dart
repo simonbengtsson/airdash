@@ -104,7 +104,7 @@ Future<Map<String, dynamic>> fileProperties(List<File> files) async {
     fileSize = await file.length();
   } catch (error) {
     // Don't log error here. Errors will likely be logged in other places.
-    print('Could not get file length $error');
+    logger('HELPER: Could not get file length $error');
   }
   String filename = file.uri.pathSegments.last;
   return <String, dynamic>{
@@ -135,7 +135,7 @@ Future<void> addUsedFile(List<File> files) async {
     if (!tmpFiles.contains(file.path)) tmpFiles.add(file.path);
     prefs.setStringList('temporary_files', tmpFiles);
   }
-  print('HELPER: Used files added ${files.length}');
+  logger('HELPER: Used files added ${files.length}');
 }
 
 int secondsSince(DateTime date) {

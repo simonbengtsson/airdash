@@ -25,8 +25,8 @@ Transfer photos and files to any device.
 
 ### Key technologies
 
-- Flutter 3 (iOS, macOS, Android, Linux and Windows apps)
-- WebRTC (file and data transfers)
+- Flutter (iOS, macOS, Android, Linux and Windows apps)
+- WebRTC (file and data transfers, with TURN servers from Cloudflare)
 - Firebase Firestore (WebRTC signaling and config storage)
 - Firebase Functions (device pairing and config automation)
 - Firebase Hosting (website and static files hosting)
@@ -40,10 +40,10 @@ Transfer photos and files to any device.
 - Create a .env file by duplicating the .env.sample file
 - Replace the firebase project id and web API key in the .env file with the ones for your project (firebase console -> project settings)
 - Run `dart tools/scripts.dart app_env` to get a env.dart file
-- Deploy pairing backend function by `cd functions && npm i && npx firebase deploy --only pairing`
+- Deploy the pairing backend function by `cd functions && npm i && npx firebase deploy --only functions:pairing`
 - Run app using editor or `flutter run`
 
-By default a google stun server is used to connect peers. The simplest way to enable turn servers as well is to use https://www.twilio.com/stun-turn. Create functions/.env file similar to the functions/.env-sample file and deploy the updateTwilioToken backend function.
+By default a Google STUN server is used to connect peers. To enable TURN servers as well, create a TURN key at https://developers.cloudflare.com/realtime/turn/, add it to a functions/.env file (see functions/.env-sample) and deploy the updateIceServers backend function with `npx firebase deploy --only functions:updateIceServers`. It refreshes the TURN credentials in Firestore every 6 hours.
 
 ### Contribute
 

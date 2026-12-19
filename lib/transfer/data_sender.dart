@@ -97,7 +97,6 @@ class DataSender {
   Future<void> sendChunk() async {
     var state = senderState;
     var startByte = await state.raFile.position();
-    print("SENDER: Sending chunk: $startByte");
 
     var message = {
       "version": 1,
@@ -122,7 +121,6 @@ class DataSender {
     var bytes = builder.toBytes();
 
     inFlightMessageCount += 1;
-    print('SENDER: Increased inFlightMessageCount $inFlightMessageCount');
 
     if (useBinaryMessage) {
       await peer.sendBinary(bytes);
@@ -155,7 +153,6 @@ class DataSender {
     }
     try {
       var state = senderState;
-      print("SENDER: Sending chunk for ${state.filename}");
 
       if (state.fileSendingComplete) {
         logger('SENDER: File sent completed, cancelled');
@@ -277,10 +274,6 @@ class DataSender {
     }
     senderState.acknowledgedChunk = finishedChunk;
     inFlightMessageCount -= 1;
-    print('SENDER: Decreased inFlightMessageCount $inFlightMessageCount');
-    print(
-      'SENDER: Received ack for chunk: $finishedChunk Completed: $fileCompleted',
-    );
 
     if (statusCallback != null &&
         !senderState.completer.completer.isCompleted) {
@@ -293,7 +286,6 @@ class DataSender {
     }
 
     if (!fileCompleted) {
-      print('SENDER: Sending next chunk...');
       sendNext();
     } else {
       logger("SENDER: File successfully sent and acknowledged");

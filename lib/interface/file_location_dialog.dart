@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
+import '../reporting/logger.dart';
 
 void openFileLocationDialog(BuildContext context, ValueStore valueStore) async {
   var fileLocationPath = await valueStore.getFileLocation();
@@ -63,7 +64,7 @@ class _FileLocationDialogState extends State<FileLocationDialog> {
                     );
                     if (directoryPath != null) {
                       await widget.valueStore.setFileLocation(directoryPath);
-                      print('Selected $directoryPath');
+                      logger('FILE_LOCATION: Selected $directoryPath');
                       if (context.mounted) {
                         Navigator.pop(context);
                       }

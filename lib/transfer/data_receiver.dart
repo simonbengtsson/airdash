@@ -38,7 +38,6 @@ class Receiver {
     var state = currentState!;
 
     if (state.processingMessage) {
-      print('RECEIVER: Skipping, already processing message');
       return;
     }
     state.processingMessage = true;
@@ -52,7 +51,6 @@ class Receiver {
     var message = state.pendingMessages[nextChunk];
     if (message == null) {
       // The next chunk is not transferred yet
-      print('RECEIVER: Waiting, $nextChunk chunk not available');
       state.processingMessage = false;
       return;
     }
@@ -64,9 +62,6 @@ class Receiver {
       return;
     }
 
-    print(
-      'RECEIVER: Chunk received ${message.chunkStart} of ${message.fileSize} of ${message.filename}',
-    );
     var tmpFile = await state.tmpFile();
     await tmpFile.writeAsBytes(message.chunk, mode: FileMode.append);
     var writtenLength = message.chunkStart + message.chunk.length;
@@ -104,9 +99,6 @@ class Receiver {
       // Through notifier so errors fail the transfer instead of going uncaught
       notifier?.call();
     }
-    print(
-      'RECEIVER: Sent ack for chunk ${message.chunkStart}-${message.chunkStart + message.chunk.length}. Completed: $fileCompleted',
-    );
   }
 
   Future<void> connect() async {
@@ -213,7 +205,6 @@ class Receiver {
   }
 
   handleDataMessage(List<int> bytes) async {
-    print('Handling data message');
     var message = Message.parse(bytes);
     if (currentState == null) {
       currentState = FileTransferState(message.filename, message.meta);
