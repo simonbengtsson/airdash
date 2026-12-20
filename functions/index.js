@@ -53,7 +53,9 @@ export const updateIceServers = onSchedule("every 6 hours", async () => {
     iceServers: JSON.stringify(iceServers),
     provider: `cloudflare`,
   };
-  await getFirestore().doc("appInfo/appInfo").update({ connectionConfig });
+  await getFirestore()
+    .doc("appInfo/appInfo")
+    .set({ connectionConfig }, { merge: true });
   logger.log("Updated connection config", { connectionConfig });
 });
 

@@ -37,10 +37,12 @@ Transfer photos and files to any device.
 ### Run project
 
 - Create a firebase project (https://console.firebase.google.com) and enable firestore and anonymous authentication
+- Upgrade the project to the Blaze (pay as you go) plan, which Firebase requires for deploying functions
 - Create a .env file by duplicating the .env.sample file
 - Replace the firebase project id and web API key in the .env file with the ones for your project (firebase console -> project settings)
 - Run `dart tools/scripts.dart app_env` to get a env.dart file
 - Deploy the pairing backend function by `cd functions && npm i && npx firebase deploy --only functions:pairing`
+- Deploy the firestore rules by `npx firebase deploy --only firestore:rules` (from the functions folder). Without them signaling fails with PERMISSION_DENIED errors
 - Run app using editor or `flutter run`
 
 By default a Google STUN server is used to connect peers. To enable TURN servers as well, create a TURN key at https://developers.cloudflare.com/realtime/turn/, add it to a functions/.env file (see functions/.env-sample) and deploy the updateIceServers backend function with `npx firebase deploy --only functions:updateIceServers`. It refreshes the TURN credentials in Firestore every 6 hours.

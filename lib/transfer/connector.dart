@@ -499,24 +499,31 @@ class Connector {
     var prefs = await SharedPreferences.getInstance();
     String? appInfoJson = prefs.getString('appInfo');
     if (appInfoJson != null) {
-      var appInfo = jsonDecode(appInfoJson) as Map<String, dynamic>;
-      var config = appInfo['connectionConfig'] as Map;
-      var provider = config['provider'] as String;
-      var iceServers = jsonDecode(config['iceServers'] as String) as List;
-      return <String, dynamic>{
-        //'iceTransportPolicy': 'relay',
-        'provider': provider,
-        'iceServers': iceServers,
-      };
-    } else {
-      ErrorLogger.logSimpleError('stunConfigUsed');
-      return <String, dynamic>{
-        "provider": "google",
-        'iceServers': [
-          {'url': 'stun:stun.l.google.com:19302'},
-        ],
-      };
+      try {
+        var appInfo = jsonDecode(appInfoJson) as Map<String, dynamic>;
+        var config = appInfo['connectionConfig'] as Map;
+        var provider = config['provider'] as String;
+        var rawIceServers = config['iceServers'];
+        var iceServers = rawIceServers is String
+            ? jsonDecode(rawIceServers) as List
+            : rawIceServers as List;
+        return <String, dynamic>{
+          //'iceTransportPolicy': 'relay',
+          'provider': provider,
+          'iceServers': iceServers,
+        };
+      } catch (error, stack) {
+        // Self hosted projects may have a missing or malformed appInfo doc
+        ErrorLogger.logStackError('invalidConnectionConfig', error, stack);
+      }
     }
+    ErrorLogger.logSimpleError('stunConfigUsed');
+    return <String, dynamic>{
+      "provider": "google",
+      'iceServers': [
+        {'url': 'stun:stun.l.google.com:19302'},
+      ],
+    };
   }
 }
 
