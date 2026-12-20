@@ -74,7 +74,7 @@ icons_launcher:
       enable: true
     macos:
       enable: true
-      image_path: "assets/app_icon_round_with_padding.png"
+      image_path: "assets/app_icon_macos.png"
     windows:
       enable: true
       image_path: "assets/app_icon_round.png"

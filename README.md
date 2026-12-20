@@ -66,7 +66,7 @@ macOS
 
 - flutter build macos
 - Archive -> Distribute -> Direct Distribution
-- npx appdmg appdmg.json ./build/airdash.dmg
+- mkdir -p release && npx appdmg appdmg.json release/airdash.dmg
 - Distribute with transporter
 
 iOS
@@ -77,9 +77,9 @@ iOS
 Android
 
 - flutter build appbundle
-- cp build/app/outputs/bundle/release/app-release.aab build/airdash.aab
+- mkdir -p release && cp build/app/outputs/bundle/release/app-release.aab release/airdash.aab
 - open https://play.google.com/console/u/0/developers/6822011924129869646/app/4975414306006741094/tracks/production
-- App Bundle Explorer -> Download signed apk -> build/airdash.apk
+- App Bundle Explorer -> Download signed apk -> release/airdash.apk
 
 Windows and Linux (GitHub Actions)
 
@@ -87,11 +87,11 @@ Windows and Linux (GitHub Actions)
   - Run it manually with gh workflow run build-desktop.yml (or from the Actions tab)
   - Requires the APP_ENV_JSON repo secret (the map from lib/env.dart)
 - Wait for it to finish: gh run watch
-- Download the files straight into build/:
+- Download the files straight into release/:
   - RUN_ID=$(gh run list --workflow build-desktop.yml -L 1 --json databaseId -q '.[0].databaseId')
-  - gh run download $RUN_ID -n airdash-windows-x64 -D build
-  - gh run download $RUN_ID -n airdash-linux-x64 -D build
-  - Gives build/airdash.msix, build/airdash-windows-x64.zip, build/airdash-linux-x64.tar.gz and build/airdash.snap
+  - gh run download $RUN_ID -n airdash-msix -D release
+  - gh run download $RUN_ID -n airdash-snap -D release
+  - Gives release/airdash.msix and release/airdash.snap
 
 Windows
 
@@ -99,15 +99,13 @@ Windows
 
 Linux (Snap Store)
 
-- snapcraft upload --release=stable build/airdash.snap
+- snapcraft upload --release=stable release/airdash.snap
 
 Create Github release
 
 - open https://github.com/simonbengtsson/airdash/releases/new
 - Attach
-  - build/airdash.apk
-  - build/airdash.dmg
-  - build/airdash.msix
-  - build/airdash-windows-x64.zip
-  - build/airdash-linux-x64.tar.gz
-  - build/airdash.snap
+  - release/airdash.apk
+  - release/airdash.dmg
+  - release/airdash.msix
+  - release/airdash.snap

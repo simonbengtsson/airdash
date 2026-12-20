@@ -76,3 +76,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Release files (.apk, .dmg, .msix, .snap etc.)
+/release/

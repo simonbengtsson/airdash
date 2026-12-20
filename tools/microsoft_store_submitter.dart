@@ -117,7 +117,7 @@ class MicrosoftStoreSubmitter {
       String submissionId, String url, List<int> version) async {
     var zipFile = File('build/upload.zip');
     runLocalCommand(
-        'zip ${zipFile.path} ${Config.localRepoPath}/build/airdash.msix -j');
+        'zip ${zipFile.path} ${Config.localRepoPath}/release/airdash.msix -j');
     var msixBytes = await zipFile.readAsBytes();
 
     var headers = {
