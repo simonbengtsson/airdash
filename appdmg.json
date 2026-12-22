@@ -6,7 +6,7 @@
       "x": 100,
       "y": 100,
       "type": "file",
-      "path": "build/AirDash158.app"
+      "path": "release/AirDash.app"
     }
   ]
 }
