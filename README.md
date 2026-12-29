@@ -64,33 +64,36 @@ Prepare
 - git tag "vX.X.X"
 - git push && git push -f --tags
 
-Build (GitHub Actions)
+Build Windows, Linux and Android (GitHub Actions)
 
-- Pushing the vX.X.X tag runs the "Build" workflow (.github/workflows/build.yml), which builds Windows, Linux, Android, iOS and macOS
-  - Run it manually with gh workflow run build.yml (or from the Actions tab), add -f platforms=windows, linux, android, ios or macos to build only one
+- Pushing the vX.X.X tag runs the "Build" workflow (.github/workflows/build.yml), which builds Windows, Linux and Android
+  - Run it manually with gh workflow run build.yml (or from the Actions tab), add -f platforms=windows, linux or android to build only one
   - Requires the APP_ENV_JSON repo secret (the map from lib/env.dart)
   - Android also requires ANDROID_KEYSTORE_BASE64 (base64 -i android/upload-keystore.jks) and ANDROID_KEY_PROPERTIES (contents of android/key.properties)
-  - iOS and macOS also require an App Store Connect API key: APP_STORE_CONNECT_KEY_BASE64 (base64 -i AuthKey_XXX.p8), APP_STORE_CONNECT_KEY_ID and APP_STORE_CONNECT_ISSUER_ID
 - Wait for it to finish: gh run watch
 - Download the files straight into release/:
   - RUN_ID=$(gh run list --workflow build.yml -L 1 --json databaseId -q '.[0].databaseId')
   - gh run download $RUN_ID -n airdash-msix -D release
   - gh run download $RUN_ID -n airdash-snap -D release
   - gh run download $RUN_ID -n airdash-aab -D release
-  - gh run download $RUN_ID -n airdash-ipa -D release
-  - gh run download $RUN_ID -n airdash-mac-pkg -D release
-  - gh run download $RUN_ID -n airdash-dmg -D release
-  - Gives release/airdash.msix, release/airdash.snap, release/airdash.aab, release/airdash.ipa, release/airdash.pkg and release/airdash.dmg (notarized)
+  - Gives release/airdash.msix, release/airdash.snap and release/airdash.aab
+
+Build iOS and macOS (Xcode Cloud)
+
+- Xcode Cloud workflows (one per app, set up in Xcode -> Product -> Xcode Cloud) build on vX.X.X tags, sign and upload to App Store Connect
+  - ios/ci_scripts/ci_post_clone.sh and macos/ci_scripts/ci_post_clone.sh run tools/xcode_cloud_setup.sh, which installs Flutter (same FLUTTER_VERSION as build.yml), creates lib/env.dart and runs flutter build --config-only
+  - Requires the APP_ENV_JSON secret environment variable in each workflow
+- Follow the builds in App Store Connect -> Xcode Cloud (or Xcode -> Report navigator -> Cloud)
 
 iOS
 
-- Upload release/airdash.ipa with Transporter
-- Local build instead: flutter build ipa
+- Submit the uploaded build for review in App Store Connect
+- Local build instead: flutter build ipa and distribute with Transporter
 
 macOS
 
-- Upload release/airdash.pkg (Mac App Store) with Transporter
-- release/airdash.dmg is for direct download (GitHub release)
+- Submit the uploaded build for review in App Store Connect
+- Direct download dmg: download the notarized app from the Xcode Cloud build (Developer ID workflow) to release/AirDash.app, then npx appdmg appdmg.json release/airdash.dmg
 - Local build instead: flutter build macos, Archive -> Distribute -> Direct Distribution, then mkdir -p release && npx appdmg appdmg.json release/airdash.dmg
 
 Android
