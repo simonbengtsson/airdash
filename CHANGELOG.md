@@ -1,5 +1,12 @@
 # Changelog
 
+### v3.0.1 29 Dec 2026
+
+- [fix] Transfers could fail when calculating the transfer speed between two progress updates in the same millisecond
+- [fix] Fall back to the default connection config when it is missing or malformed (self hosting)
+- [fix] Unify filenames to be safe and consistent across platforms
+- [improvement] Updated macOS app icon
+
 ### v3.0.0 (unreleased)
 
 - [new] Dark mode
