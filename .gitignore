@@ -79,3 +79,6 @@ app.*.map.json
 
 # Release files (.apk, .dmg, .msix, .snap etc.)
 /release/
+
+# App Store Connect API keys
+AuthKey_*.p8

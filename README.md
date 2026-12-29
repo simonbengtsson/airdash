@@ -64,31 +64,34 @@ Prepare
 - git tag "vX.X.X"
 - git push && git push -f --tags
 
-macOS
+Build (GitHub Actions)
 
-- flutter build macos
-- Archive -> Distribute -> Direct Distribution
-- mkdir -p release && npx appdmg appdmg.json release/airdash.dmg
-- Distribute with transporter
-
-iOS
-
-- flutter build ipa
-- Distribute with Transporter
-
-Windows, Linux and Android (GitHub Actions)
-
-- Pushing the vX.X.X tag runs the "Build" workflow (.github/workflows/build.yml), which builds Windows, Linux and Android
-  - Run it manually with gh workflow run build.yml (or from the Actions tab), add -f platforms=windows, linux or android to build only one
+- Pushing the vX.X.X tag runs the "Build" workflow (.github/workflows/build.yml), which builds Windows, Linux, Android, iOS and macOS
+  - Run it manually with gh workflow run build.yml (or from the Actions tab), add -f platforms=windows, linux, android, ios or macos to build only one
   - Requires the APP_ENV_JSON repo secret (the map from lib/env.dart)
   - Android also requires ANDROID_KEYSTORE_BASE64 (base64 -i android/upload-keystore.jks) and ANDROID_KEY_PROPERTIES (contents of android/key.properties)
+  - iOS and macOS also require an App Store Connect API key: APP_STORE_CONNECT_KEY_BASE64 (base64 -i AuthKey_XXX.p8), APP_STORE_CONNECT_KEY_ID and APP_STORE_CONNECT_ISSUER_ID
 - Wait for it to finish: gh run watch
 - Download the files straight into release/:
   - RUN_ID=$(gh run list --workflow build.yml -L 1 --json databaseId -q '.[0].databaseId')
   - gh run download $RUN_ID -n airdash-msix -D release
   - gh run download $RUN_ID -n airdash-snap -D release
   - gh run download $RUN_ID -n airdash-aab -D release
-  - Gives release/airdash.msix, release/airdash.snap and release/airdash.aab
+  - gh run download $RUN_ID -n airdash-ipa -D release
+  - gh run download $RUN_ID -n airdash-mac-pkg -D release
+  - gh run download $RUN_ID -n airdash-dmg -D release
+  - Gives release/airdash.msix, release/airdash.snap, release/airdash.aab, release/airdash.ipa, release/airdash.pkg and release/airdash.dmg (notarized)
+
+iOS
+
+- Upload release/airdash.ipa with Transporter
+- Local build instead: flutter build ipa
+
+macOS
+
+- Upload release/airdash.pkg (Mac App Store) with Transporter
+- release/airdash.dmg is for direct download (GitHub release)
+- Local build instead: flutter build macos, Archive -> Distribute -> Direct Distribution, then mkdir -p release && npx appdmg appdmg.json release/airdash.dmg
 
 Android
 
