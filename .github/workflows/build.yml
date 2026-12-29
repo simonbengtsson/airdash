@@ -2,6 +2,16 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: Platforms to build
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
+          - linux
+          - android
   push:
     tags:
       - "v*"
@@ -11,6 +21,8 @@ env:
 
 jobs:
   windows:
+    # Tag pushes have no inputs and build every platform
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'windows' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,6 +60,7 @@ jobs:
           path: dist/airdash.msix
 
   linux:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'linux' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -73,6 +86,7 @@ jobs:
           path: dist/airdash.snap
 
   android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

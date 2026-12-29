@@ -79,7 +79,7 @@ iOS
 Windows, Linux and Android (GitHub Actions)
 
 - Pushing the vX.X.X tag runs the "Build" workflow (.github/workflows/build.yml), which builds Windows, Linux and Android
-  - Run it manually with gh workflow run build.yml (or from the Actions tab)
+  - Run it manually with gh workflow run build.yml (or from the Actions tab), add -f platforms=windows, linux or android to build only one
   - Requires the APP_ENV_JSON repo secret (the map from lib/env.dart)
   - Android also requires ANDROID_KEYSTORE_BASE64 (base64 -i android/upload-keystore.jks) and ANDROID_KEY_PROPERTIES (contents of android/key.properties)
 - Wait for it to finish: gh run watch
