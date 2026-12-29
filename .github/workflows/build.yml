@@ -20,7 +20,7 @@ on:
 
 env:
   FLUTTER_VERSION: "3.50.3"
-  XCODE_PATH: /Applications/Xcode_27.3.app
+  XCODE_PATH: /Applications/Xcode_26.6.app
   APPLE_TEAM_ID: V5SYU7LHMG
 
 jobs:
@@ -143,7 +143,7 @@ jobs:
 
   ios:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'ios' }}
-    runs-on: xcode-27
+    runs-on: macos-26
     env:
       ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -228,7 +228,7 @@ jobs:
 
   macos:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos' }}
-    runs-on: xcode-27
+    runs-on: macos-26
     env:
       ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
