@@ -1,4 +1,4 @@
-name: Build Windows & Linux
+name: Build
 
 on:
   workflow_dispatch:
@@ -71,3 +71,54 @@ jobs:
         with:
           name: airdash-snap
           path: dist/airdash.snap
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same JDK as Android Studio's bundled one used for local builds.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Create lib/env.dart
+        env:
+          APP_ENV_JSON: ${{ secrets.APP_ENV_JSON }}
+        run: |
+          test -n "$APP_ENV_JSON" || { echo "APP_ENV_JSON secret is missing"; exit 1; }
+          printf '// Generated file. Do not edit.\nvar environment = <String, String>%s;\n' "$APP_ENV_JSON" > lib/env.dart
+
+      # android/key.properties and the upload keystore are gitignored, restore
+      # them from secrets. key.properties points to ../upload-keystore.jks
+      # (relative to android/app), i.e. android/upload-keystore.jks.
+      - name: Restore signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          test -n "$ANDROID_KEY_PROPERTIES" || { echo "ANDROID_KEY_PROPERTIES secret is missing"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          printf '%s\n' "$ANDROID_KEY_PROPERTIES" > android/key.properties
+
+      - run: flutter pub get
+
+      - run: flutter build appbundle
+
+      - name: Collect aab
+        run: |
+          mkdir -p dist
+          mv build/app/outputs/bundle/release/app-release.aab dist/airdash.aab
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: airdash-aab
+          path: dist/airdash.aab

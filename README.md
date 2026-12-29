@@ -76,24 +76,25 @@ iOS
 - flutter build ipa
 - Distribute with Transporter
 
-Android
+Windows, Linux and Android (GitHub Actions)
 
-- flutter build appbundle
-- mkdir -p release && cp build/app/outputs/bundle/release/app-release.aab release/airdash.aab
-- open https://play.google.com/console/u/0/developers/6822011924129869646/app/4975414306006741094/tracks/production
-- App Bundle Explorer -> Download signed apk -> release/airdash.apk
-
-Windows and Linux (GitHub Actions)
-
-- Pushing the vX.X.X tag runs the "Build Windows & Linux" workflow (.github/workflows/build-desktop.yml)
-  - Run it manually with gh workflow run build-desktop.yml (or from the Actions tab)
+- Pushing the vX.X.X tag runs the "Build" workflow (.github/workflows/build.yml), which builds Windows, Linux and Android
+  - Run it manually with gh workflow run build.yml (or from the Actions tab)
   - Requires the APP_ENV_JSON repo secret (the map from lib/env.dart)
+  - Android also requires ANDROID_KEYSTORE_BASE64 (base64 -i android/upload-keystore.jks) and ANDROID_KEY_PROPERTIES (contents of android/key.properties)
 - Wait for it to finish: gh run watch
 - Download the files straight into release/:
-  - RUN_ID=$(gh run list --workflow build-desktop.yml -L 1 --json databaseId -q '.[0].databaseId')
+  - RUN_ID=$(gh run list --workflow build.yml -L 1 --json databaseId -q '.[0].databaseId')
   - gh run download $RUN_ID -n airdash-msix -D release
   - gh run download $RUN_ID -n airdash-snap -D release
-  - Gives release/airdash.msix and release/airdash.snap
+  - gh run download $RUN_ID -n airdash-aab -D release
+  - Gives release/airdash.msix, release/airdash.snap and release/airdash.aab
+
+Android
+
+- Upload release/airdash.aab -> open https://play.google.com/console/u/0/developers/6822011924129869646/app/4975414306006741094/tracks/production
+- App Bundle Explorer -> Download signed apk -> release/airdash.apk
+- Local build instead: flutter build appbundle && mkdir -p release && cp build/app/outputs/bundle/release/app-release.aab release/airdash.aab
 
 Windows
 
