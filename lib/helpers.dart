@@ -57,10 +57,31 @@ String formatDataSpeed(int bytes, Duration duration) {
   }
 }
 
+/// Turns a file name received from another device into a plain name that
+/// can't point outside the folder it is joined to.
+String safeFilename(String filename) {
+  // Keep only the last part, treating both / and \ as separators since the
+  // sender can be on any platform.
+  var name = filename.split(RegExp(r'[/\\]')).last;
+  // Characters Windows doesn't allow in names. ':' also opens drive
+  // relative paths (C:x) and alternate data streams (x:stream).
+  name = name.replaceAll(RegExp(r'[<>:"|?*\x00-\x1F]'), '_');
+  // Windows drops trailing dots and spaces, which would turn "..." into ""
+  name = name.replaceAll(RegExp(r'[. ]+$'), '');
+  if (name.isEmpty || name == '.' || name == '..') {
+    return 'file';
+  }
+  return name;
+}
+
 Future<File> getEmptyFile(String filename) async {
   Directory tempDir = await getTemporaryFolder();
   var now = DateTime.now().millisecondsSinceEpoch;
-  var file = File("${tempDir.path}/$now/$filename");
+  var folder = Directory("${tempDir.path}/$now");
+  var file = File("${folder.path}/${safeFilename(filename)}");
+  if (file.parent.absolute.path != folder.absolute.path) {
+    throw Exception('Invalid file name: $filename');
+  }
   await file.create(recursive: true);
   return file;
 }
